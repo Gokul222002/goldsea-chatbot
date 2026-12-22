@@ -730,16 +730,17 @@
   function buildSourcesHtml(sources) {
     if (!sources || !sources.length) return '';
     const pills = sources.map(s => `
-      <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-dark-800 hover:bg-dark-750 border border-cyan-500/20 text-cyan-400 text-[11px] hover:border-cyan-500/40 transition-colors">
-        <i data-lucide="external-link" class="w-3 h-3"></i>
+      <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-dark-800 hover:bg-dark-750 border border-spider-500/20 text-spider-300 text-[11px] hover:border-spider-500/40 transition-colors">
+        <i data-lucide="external-link" class="w-3 h-3 shrink-0"></i>
         <span class="max-w-[140px] truncate">${escapeHtml(s.title || 'Source')}</span>
+        ${s.date ? `<span class="text-[10px] text-slate-400 hidden sm:inline">· ${escapeHtml(s.date.split('·').pop().trim())}</span>` : ''}
       </a>
     `).join('');
     return `
       <div class="mt-2.5 pt-2 border-t border-white/5 min-w-0">
-        <div class="text-[10px] font-semibold text-slate-400 mb-1.5 flex items-center gap-1">
-          <i data-lucide="check-check" class="w-3 h-3 text-emerald-400"></i>
-          Grounded Sources Verified:
+        <div class="text-[10px] font-semibold text-spider-400 mb-1.5 flex items-center gap-1">
+          <i data-lucide="globe" class="w-3 h-3 text-emerald-400"></i>
+          Searched the web · Sources
         </div>
         <div class="chips-scroll-row flex flex-wrap gap-1.5">${pills}</div>
       </div>
@@ -1023,7 +1024,16 @@
             try {
               const parsed = JSON.parse(rawData);
 
-              if (parsed.type === 'sources') {
+              if (parsed.type === 'status' && parsed.status === 'searching') {
+                if (contentEl && !fullAccumulatedText) {
+                  contentEl.innerHTML = `
+                    <div class="flex items-center gap-2 text-spider-400 text-xs py-1">
+                      <span class="w-2 h-2 rounded-full bg-spider-400 animate-ping"></span>
+                      <span>Searched the web...</span>
+                    </div>
+                  `;
+                }
+              } else if (parsed.type === 'sources') {
                 accumulatedSources = parsed.sources || [];
                 renderSourcesInStream(assistantMsgId, accumulatedSources);
               } else if (parsed.type === 'token') {

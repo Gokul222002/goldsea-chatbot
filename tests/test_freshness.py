@@ -35,7 +35,7 @@ def test_system_prompt_injects_live_datetime_and_timezone():
     assert dt_ist["full_date"] in prompt_ist
     assert dt_ist["iso_date"] in prompt_ist
     assert "Asia/Kolkata" in prompt_ist
-    assert "Authoritative Current Date & Time" in prompt_ist
+    assert "CURRENT DATE AND TIME:" in prompt_ist
 
     # Invalid timezone must safely fall back to UTC without crashing
     dt_bad = get_current_datetime_context("Invalid/Zone_XYZ")

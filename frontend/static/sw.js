@@ -1,4 +1,4 @@
-const CACHE_NAME = 'goldsea-auth-v5';
+const CACHE_NAME = 'goldsea-auth-v6';
 const PRECACHE_ASSETS = [
   '/',
   '/static/css/app.css',

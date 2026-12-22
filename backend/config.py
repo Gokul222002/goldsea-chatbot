@@ -91,6 +91,10 @@ OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "google/gemini-3.1-flash-l
 # Default fallback timezone when a client does not send its IANA timezone
 DEFAULT_TIMEZONE = os.environ.get("DEFAULT_TIMEZONE", "UTC").strip() or "UTC"
 
+# Optional external search API keys (if set, used ahead of free DuckDuckGo ddgs engine)
+TAVILY_API_KEY = os.environ.get("TAVILY_API_KEY", "").strip()
+BRAVE_SEARCH_API_KEY = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
+
 # Realtime Voice (Gemini Live API) Configuration & Cost Controls
 GEMINI_LIVE_MODEL = os.environ.get("GEMINI_LIVE_MODEL", "gemini-3.1-flash-live-preview").strip()
 VOICE_MINUTES_PER_DAY = int(os.environ.get("VOICE_MINUTES_PER_DAY", "30").strip() or 30)
