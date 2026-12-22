@@ -61,12 +61,16 @@ def build_system_prompt(
 
     prompt = SYSTEM_PROMPT_TEMPLATE.format(user_name=name)
     prompt += (
-        f"\n\n[Authoritative Current Date & Time]:\n"
-        f"- Today's date: {dt['full_date']} ({dt['iso_date']})\n"
-        f"- Current time: {dt['time_12h']} {dt['tz_abbr']} ({dt['utc_offset']}, 24h: {dt['time_24h']})\n"
-        f"- Timezone: {dt['timezone']} | UTC: {dt['utc_iso']}\n"
-        f"- Current year: {dt['year']}\n"
-        f"Always trust this exact date and time for questions about today, tomorrow, yesterday, day of the week, current month/year, current time, or age/deadline calculations. Never claim you do not know today's date."
+        f"\n\nCURRENT DATE AND TIME: {dt['now_local'].strftime('%A')}, {dt['now_local'].strftime('%B')} {dt['now_local'].day}, {dt['year']} ({dt['iso_date']}), "
+        f"{dt['time_12h']} {dt['tz_abbr']} ({dt['timezone']}, {dt['utc_offset']}). "
+        "This is the real current date. Your training data ends earlier than this date, so many things have changed since: "
+        "new products, games, movies, software versions, prices, office holders, sports results, and news. "
+        "Never assume the current year is the year your training data ended. "
+        "For any question about today, 'now', 'latest', 'recent', 'current', 'new', 'upcoming', release dates, prices, scores, news, weather, or people's current roles, "
+        "use web search first and trust fresh search results over your memory. "
+        "If search results conflict with your memory, the search results win. "
+        "If you can't verify something recent, say so plainly instead of guessing, and never state outdated information as current fact. "
+        "For pure date/day/time/year questions, answer directly from CURRENT DATE AND TIME above."
     )
 
     all_memories = memories or []

@@ -13,7 +13,7 @@ from backend.config import (
     OPENROUTER_API_KEY, OPENROUTER_MODEL
 )
 from backend.prompt_engine import build_system_prompt, get_current_datetime_context
-from backend.search_tool import should_trigger_search, perform_web_search
+from backend.search_tool import build_contextual_search_query, should_trigger_search, perform_web_search
 from backend.database import get_conversation, update_conversation, save_message, get_conversation_messages, get_all_memories
 from backend.memory_engine import extract_and_save_memories
 
@@ -57,8 +57,9 @@ def _build_gemini_candidate_models() -> List[str]:
     ordered = [
         GEMINI_MODEL,
         "gemini-flash-lite-latest",
-        "gemini-3.1-flash-lite",
         "gemini-3-flash-preview",
+        "gemini-3.1-flash-lite",
+        "gemini-3.5-flash-lite",
     ]
     seen = set()
     result = []
@@ -82,7 +83,7 @@ def _extract_gemini_text(data: Dict[str, Any]) -> Optional[str]:
         if isinstance(p, dict) and "text" in p and not p.get("thought")
     ]
     if text_parts:
-        joined = "\n".join(text_parts).strip()
+        joined = "".join(text_parts).strip()
         return joined or None
     return None
 
@@ -152,7 +153,7 @@ async def call_gemini_api(
     }
 
     last_error = ""
-    async with httpx.AsyncClient(timeout=35.0) as client:
+    async with httpx.AsyncClient(timeout=20.0) as client:
         for model in candidate_models:
             try:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
@@ -170,7 +171,7 @@ async def call_gemini_api(
                         await asyncio.sleep(0.6)
                         continue
             except Exception as e:
-                last_error = f"{model} connection: {str(e)}"
+                last_error = f"{model} connection: {str(e) or type(e).__name__}"
                 continue
 
     return None, last_error or "Gemini API call failed"
@@ -508,20 +509,8 @@ async def generate_chat_response(
     else:
         llm_query = query.strip() if query and query.strip() else ("Please analyze the attached image in detail." if current_images else "")
 
-    # 4. Live search grounding (only if search enabled, not purely document-grounded, and not a pure clock/date question)
-    dt_ctx = get_current_datetime_context(user_timezone)
-    sources = []
-    search_context = ""
-    if enable_search and query and not doc_blocks and should_trigger_search(query):
-        try:
-            search_context, sources = await perform_web_search(
-                query,
-                current_date_str=dt_ctx["iso_date"],
-            )
-        except Exception:
-            pass
-
-    # 5. Retrieve full conversation history (excluding the just-saved current turn so it isn't sent twice)
+    # 4. Retrieve full conversation history FIRST (excluding the just-saved current turn so it isn't sent twice)
+    #    so multi-turn follow-ups ('not even in ps5') and disputes ('are you sure?') inform live web search!
     history_messages = []
     if conversation_id:
         history_messages = get_conversation_messages(conversation_id, user_id=user_id)
@@ -534,6 +523,26 @@ async def generate_chat_response(
         ):
             history_messages = history_messages[:-1]
 
+    # 5. Live search grounding (contextual for follow-ups/disputes; skipped for pure date/time & timeless queries)
+    dt_ctx = get_current_datetime_context(user_timezone)
+    sources = []
+    search_context = ""
+    search_used = False
+    search_failed = False
+    if enable_search and query and not doc_blocks and should_trigger_search(query, history_messages=history_messages):
+        search_used = True
+        search_query = build_contextual_search_query(query, history_messages=history_messages, current_year=dt_ctx["year"])
+        try:
+            search_context, sources = await perform_web_search(
+                search_query,
+                current_date_str=dt_ctx["iso_date"],
+            )
+            if not sources:
+                search_failed = True
+        except Exception as e:
+            print(f"[SEARCH ERROR] perform_web_search exception: {e}", flush=True)
+            search_failed = True
+
     # 6. Build system prompt with authoritative live date/time
     system_prompt = build_system_prompt(
         memories=all_memories,
@@ -543,6 +552,12 @@ async def generate_chat_response(
     )
     if search_context:
         system_prompt += f"\n\n[Live Search Grounding Information (Verified Sources)]:\n{search_context}"
+    elif search_failed:
+        system_prompt += (
+            "\n\n[Live Search Status]: Web search was attempted for this time-sensitive query, "
+            "but live sources could not be retrieved right now. Start your answer by plainly stating: "
+            "\"I couldn't check live sources right now\" — do NOT guess or cite outdated training memory dates (like 2024 or 2025) as current facts."
+        )
 
     # 7. Call LLM directly with multimodal image parts
     raw_response, error_info = await call_llm(system_prompt, history_messages, llm_query, images=current_images)
@@ -564,6 +579,8 @@ async def generate_chat_response(
         "text": clean_text,
         "follow_up_chips": chips,
         "sources": sources,
+        "search_used": search_used,
+        "search_failed": search_failed,
         "error": False
     }
 
@@ -580,6 +597,14 @@ async def stream_chat_response(
 ) -> AsyncGenerator[str, None]:
     """Generates Server-Sent Events (SSE) stream for real-time typewriter UI with multimodal attachments."""
     try:
+        # Emit subtle search indicator immediately if this turn will run live web search
+        if enable_search and query and not (attachments and any(a.get("type") == "document" for a in attachments)):
+            hist_preview = get_conversation_messages(conversation_id, user_id=user_id) if conversation_id else []
+            if exclude_message_id:
+                hist_preview = [m for m in hist_preview if m.get("id") != exclude_message_id]
+            if should_trigger_search(query, history_messages=hist_preview):
+                yield f"data: {json.dumps({'type': 'status', 'status': 'searching', 'message': 'Searched the web...'})}\n\n"
+
         result = await generate_chat_response(
             query=query,
             conversation_id=conversation_id,
