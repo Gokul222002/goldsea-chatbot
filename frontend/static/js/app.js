@@ -7,6 +7,40 @@
   let conversations = [];
   let isStreaming = false;
   let currentAbortController = null;
+  let webSearchEnabled = localStorage.getItem('goldsea_web_search_enabled') !== 'false';
+  let activeContextMenuEl = null;
+
+  function getPinnedConvIds() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('goldsea_pinned_convs') || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (_) {
+      return [];
+    }
+  }
+  function savePinnedConvIds(ids) {
+    localStorage.setItem('goldsea_pinned_convs', JSON.stringify(ids));
+  }
+  function togglePinConv(convId) {
+    const pinned = new Set(getPinnedConvIds());
+    if (pinned.has(convId)) pinned.delete(convId);
+    else pinned.add(convId);
+    savePinnedConvIds(Array.from(pinned));
+    renderConversationsList();
+  }
+  function getTimeGreeting() {
+    const h = new Date().getHours();
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+  function updateHeroGreeting(nameText) {
+    const greetingEl = document.getElementById('welcome-greeting');
+    const clean = nameText || (document.getElementById('welcome-user-name')?.textContent) || 'Guest';
+    if (greetingEl) {
+      greetingEl.innerHTML = `${getTimeGreeting()}, <span id="welcome-user-name">${escapeHtml(clean)}</span>`;
+    }
+  }
   
   // Attachments state (multiple files & images)
   let attachedFiles = []; // Array of { name, type, mime_type, size, data, preview, extracted_text, page_images, page_count }
@@ -81,15 +115,25 @@
   const activeChatTitle = document.getElementById('active-chat-title');
   const searchConvInput = document.getElementById('search-conv-input');
 
-  // Mobile Drawer
+  // Mobile & Desktop Sidebar
   const sidebar = document.getElementById('sidebar');
   const sidebarBackdrop = document.getElementById('sidebar-backdrop');
   const openSidebarBtn = document.getElementById('open-sidebar-btn');
   const closeSidebarBtn = document.getElementById('close-sidebar-btn');
+  const collapseSidebarBtn = document.getElementById('collapse-sidebar-btn');
+  const expandSidebarBtn = document.getElementById('expand-sidebar-btn');
+  const searchConvClear = document.getElementById('search-conv-clear');
+  const scrollBottomBtn = document.getElementById('scroll-bottom-btn');
+  const heroVoiceBtn = document.getElementById('hero-voice-btn');
 
   // Attachment & Voice Elements
   const fileInput = document.getElementById('file-input');
+  const imageFileInput = document.getElementById('image-file-input');
   const attachFileBtn = document.getElementById('attach-file-btn');
+  const composerPlusMenu = document.getElementById('composer-plus-menu');
+  const uploadFileOption = document.getElementById('upload-file-option');
+  const uploadImageOption = document.getElementById('upload-image-option');
+  const webSearchToggleBtn = document.getElementById('web-search-toggle-btn');
   const attachmentsContainer = document.getElementById('attachments-container');
   const voiceInputBtn = document.getElementById('voice-input-btn');
   const micStatusDot = document.getElementById('mic-status-dot');
@@ -160,6 +204,9 @@
     setupDragAndDropAndPaste();
     setupAuthHandlers();
     setupAccountSettingsHandlers();
+    initSidebarCollapse();
+    updateHeroGreeting('Guest');
+    updateWebSearchToggleUI();
 
     await fetchCsrfToken();
     const authenticated = await checkAuthState();
@@ -565,13 +612,67 @@
   function clearAttachments() {
     attachedFiles = [];
     if (fileInput) fileInput.value = '';
+    if (imageFileInput) imageFileInput.value = '';
     renderAttachmentsPreview();
     updateSendButtonState();
   }
 
+  function closePlusMenu() {
+    if (composerPlusMenu) composerPlusMenu.classList.add('hidden');
+    if (attachFileBtn) attachFileBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function updateWebSearchToggleUI() {
+    if (!webSearchToggleBtn) return;
+    webSearchToggleBtn.setAttribute('aria-pressed', String(webSearchEnabled));
+    webSearchToggleBtn.title = webSearchEnabled ? 'Web search enabled (tap to disable)' : 'Web search disabled (tap to enable)';
+  }
+
   function setupFileHandling() {
-    attachFileBtn.addEventListener('click', () => {
-      fileInput.click();
+    attachFileBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!composerPlusMenu) {
+        fileInput.click();
+        return;
+      }
+      const isHidden = composerPlusMenu.classList.toggle('hidden');
+      attachFileBtn.setAttribute('aria-expanded', String(!isHidden));
+    });
+
+    if (uploadFileOption) {
+      uploadFileOption.addEventListener('click', () => {
+        closePlusMenu();
+        fileInput.click();
+      });
+    }
+    if (uploadImageOption) {
+      uploadImageOption.addEventListener('click', () => {
+        closePlusMenu();
+        if (imageFileInput) imageFileInput.click();
+        else fileInput.click();
+      });
+    }
+    if (imageFileInput) {
+      imageFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+          handleFilesUpload(Array.from(e.target.files));
+        }
+      });
+    }
+    if (webSearchToggleBtn) {
+      webSearchToggleBtn.addEventListener('click', () => {
+        webSearchEnabled = !webSearchEnabled;
+        localStorage.setItem('goldsea_web_search_enabled', String(webSearchEnabled));
+        updateWebSearchToggleUI();
+        showToast(webSearchEnabled ? 'Web search enabled' : 'Web search paused for this browser', 'info');
+      });
+    }
+    document.addEventListener('click', (e) => {
+      if (composerPlusMenu && !composerPlusMenu.classList.contains('hidden')) {
+        if (!composerPlusMenu.contains(e.target) && !attachFileBtn.contains(e.target)) {
+          closePlusMenu();
+        }
+      }
     });
 
     fileInput.addEventListener('change', (e) => {
@@ -600,57 +701,209 @@
     }
   };
 
+  function closeConvContextMenu() {
+    if (activeContextMenuEl) {
+      activeContextMenuEl.remove();
+      activeContextMenuEl = null;
+    }
+  }
+
+  function isVoiceConvTitle(title) {
+    const t = (title || '').trim().toLowerCase();
+    return t === 'voice call' || t.startsWith('voice chat');
+  }
+
+  function formatDisplayConvTitle(conv) {
+    const raw = (conv.title || 'Conversation').trim();
+    if (raw.toLowerCase() === 'voice call') {
+      const dt = new Date(conv.updated_at || conv.created_at || Date.now());
+      if (!isNaN(dt.getTime())) {
+        const timeStr = dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        return `Voice chat · ${timeStr}`;
+      }
+      return 'Voice chat';
+    }
+    return raw;
+  }
+
+  function getDateBucket(dateStr) {
+    const dt = new Date(dateStr || Date.now());
+    if (isNaN(dt.getTime())) return 'Older';
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startYesterday = new Date(startToday.getTime() - 86400000);
+    const start7Days = new Date(startToday.getTime() - 6 * 86400000);
+    if (dt >= startToday) return 'Today';
+    if (dt >= startYesterday) return 'Yesterday';
+    if (dt >= start7Days) return 'Previous 7 days';
+    return 'Older';
+  }
+
+  function openConvContextMenu(conv, anchorEl, isPinned) {
+    closeConvContextMenu();
+    const menu = document.createElement('div');
+    menu.className = 'conv-context-menu';
+    menu.setAttribute('role', 'menu');
+    menu.innerHTML = `
+      <button type="button" data-menu-act="pin">
+        <i data-lucide="${isPinned ? 'pin-off' : 'pin'}" class="w-4 h-4 text-spider-400"></i>
+        <span>${isPinned ? 'Unpin chat' : 'Pin chat'}</span>
+      </button>
+      <button type="button" data-menu-act="rename">
+        <i data-lucide="pencil" class="w-4 h-4 text-slate-300"></i>
+        <span>Rename</span>
+      </button>
+      <button type="button" data-menu-act="delete" class="danger">
+        <i data-lucide="trash-2" class="w-4 h-4"></i>
+        <span>Delete</span>
+      </button>
+    `;
+    document.body.appendChild(menu);
+    const rect = anchorEl.getBoundingClientRect();
+    const menuW = 176;
+    const left = Math.max(8, Math.min(window.innerWidth - menuW - 8, rect.right - menuW));
+    const top = Math.max(8, Math.min(window.innerHeight - 160, rect.bottom + 4));
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    activeContextMenuEl = menu;
+    initLucide();
+
+    menu.querySelector('[data-menu-act="pin"]').addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeConvContextMenu();
+      togglePinConv(conv.id);
+    });
+    menu.querySelector('[data-menu-act="rename"]').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      closeConvContextMenu();
+      const next = prompt('Rename conversation:', formatDisplayConvTitle(conv));
+      if (next && next.trim()) {
+        const clean = next.trim().slice(0, 80);
+        conv.title = clean;
+        if (currentConversationId === conv.id && activeChatTitle) activeChatTitle.textContent = clean;
+        renderConversationsList();
+        try {
+          await authFetch(`/api/conversations/${conv.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: clean })
+          });
+        } catch (_) {}
+      }
+    });
+    menu.querySelector('[data-menu-act="delete"]').addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeConvContextMenu();
+      if (confirm(`Delete "${formatDisplayConvTitle(conv)}"? This cannot be undone.`)) {
+        deleteConversation(conv.id);
+      }
+    });
+  }
+
   function renderConversationsList() {
+    closeConvContextMenu();
     conversationsList.innerHTML = '';
     const query = (searchConvInput.value || '').trim().toLowerCase();
-    const filtered = query 
-      ? conversations.filter(c => (c.title || '').toLowerCase().includes(query))
+    if (searchConvClear) {
+      searchConvClear.classList.toggle('hidden', !query);
+    }
+    const filtered = query
+      ? conversations.filter(c => formatDisplayConvTitle(c).toLowerCase().includes(query) || (c.title || '').toLowerCase().includes(query))
       : conversations;
 
     if (filtered.length === 0) {
-      conversationsList.innerHTML = `
-        <div class="p-4 text-center text-xs text-slate-500">
-          ${query ? 'No matching chats found.' : 'No conversations yet.'}
-        </div>
-      `;
+      conversationsList.innerHTML = query
+        ? `<div class="p-6 text-center text-xs text-slate-400">No chats found</div>`
+        : `<div class="p-6 text-center space-y-2.5">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-spider-500/10 border border-spider-500/20 flex items-center justify-center">
+              <img src="/static/images/spider-avatar.png" alt="" class="w-8 h-8 rounded-xl spider-avatar opacity-90">
+            </div>
+            <p class="text-xs font-semibold text-slate-300">No chats yet</p>
+            <p class="text-[11px] text-slate-500">Say hi or start a voice chat above.</p>
+          </div>`;
       return;
     }
 
+    const pinnedSet = new Set(getPinnedConvIds());
+    const groups = {
+      Pinned: [],
+      Today: [],
+      Yesterday: [],
+      'Previous 7 days': [],
+      Older: []
+    };
+
     filtered.forEach(conv => {
-      const isActive = conv.id === currentConversationId;
-      const item = document.createElement('div');
-      item.className = `group flex items-center justify-between p-2.5 rounded-xl cursor-pointer text-xs transition-all ${
-        isActive 
-          ? 'bg-spider-500/15 text-spider-300 font-semibold border border-spider-500/25 shadow-sm' 
-          : 'text-slate-300 hover:bg-dark-850 hover:text-white border border-transparent'
-      }`;
-      
-      item.innerHTML = `
-        <div class="flex items-center gap-2.5 truncate flex-1 mr-2">
-          <i data-lucide="message-square" class="w-3.5 h-3.5 ${isActive ? 'text-spider-400' : 'text-slate-400'} shrink-0"></i>
-          <span class="truncate">${escapeHtml(conv.title || 'Conversation')}</span>
-        </div>
-        <button class="delete-conv-btn opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-400 rounded transition-opacity" title="Delete conversation">
-          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-        </button>
-      `;
+      if (pinnedSet.has(conv.id)) {
+        groups.Pinned.push(conv);
+      } else {
+        const bucket = getDateBucket(conv.updated_at || conv.created_at);
+        groups[bucket].push(conv);
+      }
+    });
 
-      item.addEventListener('click', () => {
-        switchConversation(conv.id);
-        closeMobileSidebar();
+    const orderedNames = ['Pinned', 'Today', 'Yesterday', 'Previous 7 days', 'Older'];
+    orderedNames.forEach(groupName => {
+      const items = groups[groupName];
+      if (!items || items.length === 0) return;
+
+      const label = document.createElement('div');
+      label.className = 'sidebar-group-label flex items-center gap-1.5';
+      label.innerHTML = groupName === 'Pinned'
+        ? `<i data-lucide="pin" class="w-3 h-3 text-spider-400"></i><span>Pinned</span>`
+        : `<span>${groupName}</span>`;
+      conversationsList.appendChild(label);
+
+      items.forEach(conv => {
+        const isActive = conv.id === currentConversationId;
+        const isVoice = isVoiceConvTitle(conv.title);
+        const isPinned = pinnedSet.has(conv.id);
+        const displayTitle = formatDisplayConvTitle(conv);
+
+        const item = document.createElement('div');
+        item.className = `conv-item ${isActive ? 'conv-active' : ''}`;
+        item.innerHTML = `
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <i data-lucide="${isVoice ? 'audio-lines' : 'message-square'}" class="w-4 h-4 ${isActive ? 'text-spider-400' : (isVoice ? 'text-teal-400' : 'text-slate-400')} shrink-0"></i>
+            <span class="text-xs truncate">${escapeHtml(displayTitle)}</span>
+          </div>
+          <button type="button" class="conv-more-btn shrink-0" aria-label="Chat options" title="Options">
+            <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+          </button>
+        `;
+
+        item.addEventListener('click', () => {
+          switchConversation(conv.id);
+          closeMobileSidebar();
+        });
+
+        // Long-press on touch devices opens context menu
+        let lpTimer = null;
+        item.addEventListener('touchstart', () => {
+          lpTimer = setTimeout(() => {
+            openConvContextMenu(conv, item.querySelector('.conv-more-btn') || item, isPinned);
+          }, 550);
+        }, { passive: true });
+        item.addEventListener('touchend', () => { clearTimeout(lpTimer); }, { passive: true });
+        item.addEventListener('touchmove', () => { clearTimeout(lpTimer); }, { passive: true });
+
+        const moreBtn = item.querySelector('.conv-more-btn');
+        moreBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openConvContextMenu(conv, moreBtn, isPinned);
+        });
+
+        conversationsList.appendChild(item);
       });
-
-      const delBtn = item.querySelector('.delete-conv-btn');
-      delBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        deleteConversation(conv.id);
-      });
-
-      conversationsList.appendChild(item);
     });
 
     initLucide();
   }
+
+  window.__goldseaTestLoadConvs = (list) => {
+    conversations = Array.isArray(list) ? list : [];
+    renderConversationsList();
+  };
 
   async function switchConversation(convId) {
     if (convId === currentConversationId) return;
@@ -908,12 +1161,43 @@
   }
 
   function highlightCodeBlocks(container) {
-    if (window.hljs) {
-      container.querySelectorAll('pre code').forEach((block) => {
-        window.hljs.highlightElement(block);
+    if (!container) return;
+    container.querySelectorAll('pre').forEach((pre) => {
+      const code = pre.querySelector('code');
+      if (!code) return;
+      if (window.hljs && !code.dataset.highlighted) {
+        window.hljs.highlightElement(code);
+      }
+      if (pre.parentElement && pre.parentElement.classList.contains('code-block-card')) return;
+      const cls = Array.from(code.classList).find(c => c.startsWith('language-'));
+      const langLabel = cls ? cls.replace('language-', '') : 'code';
+
+      const card = document.createElement('div');
+      card.className = 'code-block-card';
+      const header = document.createElement('div');
+      header.className = 'code-block-header';
+      header.innerHTML = `
+        <span class="uppercase tracking-wider font-semibold text-spider-300/80">${escapeHtml(langLabel)}</span>
+        <button type="button" class="code-block-copy" aria-label="Copy code">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span>Copy</span>
+        </button>
+      `;
+      const copyBtn = header.querySelector('.code-block-copy');
+      copyBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(code.textContent || '');
+        const span = copyBtn.querySelector('span');
+        if (span) span.textContent = 'Copied!';
+        setTimeout(() => { if (span) span.textContent = 'Copy'; }, 1800);
       });
-    }
+
+      pre.parentNode.insertBefore(card, pre);
+      card.appendChild(header);
+      card.appendChild(pre);
+    });
+    initLucide();
   }
+  window.__goldseaEnhanceCodeBlocks = highlightCodeBlocks;
 
   function scrollToBottom() {
     messagesContainer.scrollTop = messagesContainer.scrollHeight;
@@ -947,6 +1231,7 @@
     // Setup Assistant Streaming Card
     isStreaming = true;
     currentAbortController = new AbortController();
+    updateSendButtonState();
 
     const assistantMsgId = 'msg_' + Date.now();
     const assistantCard = document.createElement('div');
@@ -955,13 +1240,13 @@
     assistantCard.innerHTML = `
       <div class="max-w-[92%] md:max-w-2xl min-w-0 rounded-2xl rounded-tl-sm bg-dark-900 border border-spider-500/15 p-3.5 md:p-4 shadow-md w-full">
         <div class="flex items-center gap-2 mb-2.5 pb-2 border-b border-spider-500/10">
-          <img src="/static/images/spider-avatar.png" alt="Spider Avatar" class="w-5 h-5 rounded-full spider-avatar object-cover animate-pulse">
+          <img src="/static/images/spider-avatar.png" alt="GoldSea AI" class="w-5 h-5 rounded-full spider-avatar object-cover">
           <span class="text-xs font-semibold text-spider-400">GoldSea AI</span>
         </div>
         <div class="prose max-w-none text-slate-200" id="stream-content-${assistantMsgId}">
-          <div class="flex items-center gap-2 text-slate-400 text-xs py-1">
-            <span class="w-2 h-2 rounded-full bg-spider-400 animate-ping"></span>
-            <span>Analyzing and verifying...</span>
+          <div class="flex items-center gap-2.5 text-slate-400 text-xs py-1">
+            <span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span>Thinking...</span>
           </div>
         </div>
         <div id="stream-sources-${assistantMsgId}"></div>
@@ -983,7 +1268,7 @@
         body: JSON.stringify({
           message: rawText,
           conversation_id: currentConversationId,
-          enable_search: true,
+          enable_search: webSearchEnabled,
           attachments: currentAttachments,
           user_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
         }),
@@ -1065,6 +1350,7 @@
     } finally {
       isStreaming = false;
       currentAbortController = null;
+      updateSendButtonState();
       initLucide();
     }
   }
@@ -1224,8 +1510,40 @@
 
   // --- Event Listeners & UI Controls ---
   function setupEventListeners() {
-    // Send Click
-    sendBtn.addEventListener('click', () => sendMessage());
+    // Send / Stop Click
+    sendBtn.addEventListener('click', () => {
+      if (isStreaming && currentAbortController) {
+        currentAbortController.abort();
+        showToast('Generation stopped', 'info');
+        return;
+      }
+      sendMessage();
+    });
+
+    // Talk to GoldSea hero CTA
+    if (heroVoiceBtn) {
+      heroVoiceBtn.addEventListener('click', () => {
+        if (window.GoldSeaVoice && window.GoldSeaVoice.open) window.GoldSeaVoice.open();
+      });
+    }
+
+    // Floating scroll-to-bottom button
+    if (messagesContainer && scrollBottomBtn) {
+      messagesContainer.addEventListener('scroll', () => {
+        const dist = messagesContainer.scrollHeight - messagesContainer.scrollTop - messagesContainer.clientHeight;
+        scrollBottomBtn.classList.toggle('hidden', dist < 180);
+      }, { passive: true });
+      scrollBottomBtn.addEventListener('click', () => {
+        messagesContainer.scrollTo({ top: messagesContainer.scrollHeight, behavior: 'smooth' });
+      });
+    }
+
+    // Close context menu when clicking elsewhere
+    document.addEventListener('click', (e) => {
+      if (activeContextMenuEl && !activeContextMenuEl.contains(e.target)) {
+        closeConvContextMenu();
+      }
+    });
 
     // Input Keydown
     chatInput.addEventListener('keydown', (e) => {
@@ -1254,6 +1572,13 @@
 
     // Search input for conversations
     searchConvInput.addEventListener('input', renderConversationsList);
+    if (searchConvClear) {
+      searchConvClear.addEventListener('click', () => {
+        searchConvInput.value = '';
+        renderConversationsList();
+        searchConvInput.focus();
+      });
+    }
 
     // Quick Actions Modal
     if (openQuickActionsBtn && quickActionsModal) {
@@ -1308,6 +1633,8 @@
         e.preventDefault();
         shortcutsModal.classList.toggle('hidden');
       } else if (e.key === 'Escape') {
+        closePlusMenu();
+        closeConvContextMenu();
         shortcutsModal.classList.add('hidden');
         if (quickActionsModal) quickActionsModal.classList.add('hidden');
         exportModal.classList.add('hidden');
@@ -1366,8 +1693,8 @@
 
     if (avatar) avatar.textContent = initial;
     if (nameEl) nameEl.textContent = isGuest ? 'Guest User' : user.name;
-    if (statusEl) statusEl.textContent = isGuest ? 'Sign up to sync' : 'Memory Active';
-    if (welcomeName) welcomeName.textContent = isGuest ? 'Guest' : user.name;
+    if (statusEl) statusEl.textContent = isGuest ? 'Log in to save & sync' : 'Cloud sync active';
+    updateHeroGreeting(isGuest ? 'Guest' : user.name);
     if (settingsName) settingsName.textContent = user.name;
     if (settingsEmail) settingsEmail.textContent = isGuest ? 'Guest Session' : user.email;
 
@@ -1951,6 +2278,8 @@
     const userProfileBtn = document.getElementById('user-profile-btn');
     const userMenuDropdown = document.getElementById('user-menu-dropdown');
     const openSettingsBtn = document.getElementById('open-account-settings-btn');
+    const sidebarMemoryBtn = document.getElementById('sidebar-memory-btn');
+    const sidebarVoiceSettingsBtn = document.getElementById('sidebar-voice-settings-btn');
     const settingsModal = document.getElementById('account-settings-modal');
     const closeSettingsBtn = document.getElementById('close-account-settings-btn');
     const logoutBtn = document.getElementById('logout-btn');
@@ -1994,6 +2323,24 @@
         if (userMenuDropdown) userMenuDropdown.classList.add('hidden');
         settingsModal.classList.remove('hidden');
         initLucide();
+      });
+    }
+    if (sidebarMemoryBtn && settingsModal) {
+      sidebarMemoryBtn.addEventListener('click', () => {
+        if (userMenuDropdown) userMenuDropdown.classList.add('hidden');
+        settingsModal.classList.remove('hidden');
+        const memTab = document.getElementById('settings-tab-memories-btn');
+        if (memTab) memTab.click();
+        initLucide();
+      });
+    }
+    if (sidebarVoiceSettingsBtn) {
+      sidebarVoiceSettingsBtn.addEventListener('click', () => {
+        if (userMenuDropdown) userMenuDropdown.classList.add('hidden');
+        closeMobileSidebar();
+        if (window.GoldSeaVoice && window.GoldSeaVoice.openSettings) {
+          window.GoldSeaVoice.openSettings();
+        }
       });
     }
     if (closeSettingsBtn && settingsModal) {
@@ -2330,15 +2677,67 @@
     sidebarBackdrop.classList.add('hidden');
   }
 
+  function initSidebarCollapse() {
+    if (!sidebar) return;
+    const applyState = (collapsed) => {
+      if (window.innerWidth >= 768) {
+        sidebar.classList.toggle('sidebar-collapsed', collapsed);
+        if (expandSidebarBtn) {
+          expandSidebarBtn.classList.toggle('hidden', !collapsed);
+          expandSidebarBtn.classList.toggle('md:flex', collapsed);
+        }
+      } else {
+        sidebar.classList.remove('sidebar-collapsed');
+        if (expandSidebarBtn) expandSidebarBtn.classList.add('hidden');
+      }
+    };
+    const saved = localStorage.getItem('goldsea_sidebar_collapsed') === '1';
+    applyState(saved);
+    if (collapseSidebarBtn) {
+      collapseSidebarBtn.addEventListener('click', () => {
+        localStorage.setItem('goldsea_sidebar_collapsed', '1');
+        applyState(true);
+      });
+    }
+    if (expandSidebarBtn) {
+      expandSidebarBtn.addEventListener('click', () => {
+        localStorage.setItem('goldsea_sidebar_collapsed', '0');
+        applyState(false);
+      });
+    }
+    window.addEventListener('resize', () => {
+      applyState(localStorage.getItem('goldsea_sidebar_collapsed') === '1');
+    });
+  }
+
+  let lastStopState = false;
   function updateSendButtonState() {
     const hasText = chatInput.value.trim().length > 0;
     const hasFiles = attachedFiles.length > 0;
-    sendBtn.disabled = !(hasText || hasFiles) || isStreaming;
+    if (isStreaming) {
+      sendBtn.disabled = false;
+      if (!lastStopState) {
+        sendBtn.classList.add('is-stop');
+        sendBtn.setAttribute('aria-label', 'Stop generating');
+        sendBtn.innerHTML = '<i data-lucide="square" class="w-4 h-4 fill-current"></i>';
+        lastStopState = true;
+        initLucide();
+      }
+    } else {
+      sendBtn.disabled = !(hasText || hasFiles);
+      if (lastStopState) {
+        sendBtn.classList.remove('is-stop');
+        sendBtn.setAttribute('aria-label', 'Send message');
+        sendBtn.innerHTML = '<i data-lucide="arrow-up" class="w-5 h-5"></i>';
+        lastStopState = false;
+        initLucide();
+      }
+    }
   }
 
   function autoResizeInput() {
     chatInput.style.height = 'auto';
-    chatInput.style.height = Math.min(chatInput.scrollHeight, 140) + 'px';
+    chatInput.style.height = Math.min(chatInput.scrollHeight, 132) + 'px';
   }
 
   function escapeHtml(str) {

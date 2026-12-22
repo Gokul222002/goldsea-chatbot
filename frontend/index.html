@@ -70,96 +70,111 @@
   <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-50 md:z-auto w-[min(85vw,320px)] md:w-72 shrink-0 h-[100dvh] md:h-full bg-[#0a140e] border-r border-spider-500/10 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-in-out overflow-hidden">
     
     <!-- Sidebar Header with Spider Mascot -->
-    <div class="p-4 border-b border-spider-500/10 flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <img src="/static/images/spider-avatar.png" alt="Spider Mascot" class="w-9 h-9 rounded-xl spider-avatar object-cover shadow-md shadow-spider-500/20">
-        <div>
+    <div class="p-3.5 border-b border-spider-500/10 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img src="/static/images/spider-avatar.png" alt="GoldSea AI" class="w-9 h-9 rounded-xl spider-avatar object-cover shrink-0">
+        <div class="min-w-0">
           <h1 class="font-bold text-sm text-white tracking-wide flex items-center gap-1.5">
             GoldSea <span class="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-spider-500/20 text-spider-400 border border-spider-500/30">AI</span>
           </h1>
-          <p class="text-[11px] text-slate-400">Personal AI Assistant</p>
+          <p class="text-[11px] text-slate-400 truncate">Personal AI Assistant</p>
         </div>
       </div>
+      <!-- Collapse sidebar on desktop -->
+      <button id="collapse-sidebar-btn" type="button" aria-label="Collapse sidebar" title="Collapse sidebar" class="hidden md:flex min-w-[36px] min-h-[36px] items-center justify-center text-slate-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors shrink-0">
+        <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+      </button>
       <!-- Close drawer on mobile -->
-      <button id="close-sidebar-btn" type="button" aria-label="Close Menu" class="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/5">
+      <button id="close-sidebar-btn" type="button" aria-label="Close Menu" class="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-white rounded-xl hover:bg-white/5 shrink-0">
         <i data-lucide="x" class="w-5 h-5"></i>
       </button>
     </div>
 
     <!-- New Chat Button -->
-    <div class="p-3">
-      <button id="new-chat-btn" class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-spider-500 to-emerald-400 hover:from-spider-600 hover:to-emerald-500 text-dark-950 font-bold text-xs py-2.5 px-3 rounded-xl shadow-md shadow-spider-500/20 transition-all active:scale-[0.98]">
-        <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+    <div class="p-3 pb-2 shrink-0">
+      <button id="new-chat-btn" type="button" class="w-full min-h-[44px] flex items-center justify-center gap-2 bg-gradient-to-r from-spider-500 to-emerald-400 hover:from-spider-600 hover:to-emerald-500 text-dark-950 font-bold text-xs py-2.5 px-3 rounded-xl shadow-md shadow-spider-500/20 transition-all active:scale-[0.98]">
+        <i data-lucide="plus" class="w-4 h-4"></i>
         <span>New Chat</span>
         <span class="hidden md:inline-block text-[10px] opacity-75 bg-dark-950/20 px-1.5 py-0.5 rounded font-mono ml-auto">Ctrl+N</span>
       </button>
     </div>
 
-    <!-- Search Conversations & Filter -->
-    <div class="px-3 pb-2">
-      <div class="relative">
-        <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400"></i>
-        <input id="search-conv-input" type="text" placeholder="Search chats..." class="w-full bg-dark-850 border border-spider-500/10 text-xs text-slate-200 pl-8 pr-3 py-1.5 rounded-lg focus:outline-none focus:border-spider-500/40">
+    <!-- Search Conversations with Clear Button -->
+    <div class="px-3 pb-2 shrink-0">
+      <div class="relative flex items-center">
+        <i data-lucide="search" class="w-4 h-4 absolute left-3 text-slate-400 pointer-events-none"></i>
+        <input id="search-conv-input" type="text" placeholder="Search chats..." class="w-full min-h-[40px] bg-dark-850/90 border border-spider-500/15 text-base md:text-xs text-slate-200 pl-9 pr-9 py-1.5 rounded-xl focus:outline-none focus:border-spider-400/50">
+        <button id="search-conv-clear" type="button" aria-label="Clear search" class="hidden absolute right-1 min-w-[32px] min-h-[32px] flex items-center justify-center text-slate-400 hover:text-white rounded-lg">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
       </div>
     </div>
 
-    <!-- Conversations List -->
-    <div class="flex-1 overflow-y-auto px-2 space-y-0.5" id="conversations-list">
-      <!-- Dynamic Conversation Items -->
+    <!-- Conversations List (Grouped: Pinned, Today, Yesterday, Previous 7 days, Older) -->
+    <div class="flex-1 overflow-y-auto px-2 pb-2 space-y-0.5" id="conversations-list">
+      <!-- Dynamic Conversation Groups -->
     </div>
 
     <!-- User Profile & Action Footer -->
-    <div class="p-3 border-t border-spider-500/10 space-y-2 bg-dark-950/70">
+    <div class="p-3 border-t border-spider-500/10 space-y-2 bg-dark-950/80 safe-bottom-dock shrink-0">
       <!-- User Profile Badge & Dropdown Trigger -->
       <div class="relative">
-        <button id="user-profile-btn" type="button" aria-haspopup="true" aria-expanded="false" class="w-full flex items-center justify-between p-2 rounded-xl bg-dark-850/80 hover:bg-dark-800 border border-spider-500/10 hover:border-spider-500/30 transition-all text-left">
+        <button id="user-profile-btn" type="button" aria-haspopup="true" aria-expanded="false" class="w-full min-h-[48px] flex items-center justify-between p-2 rounded-xl bg-dark-850/90 hover:bg-dark-800 border border-spider-500/15 hover:border-spider-500/35 transition-all text-left">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div id="user-avatar-initial" class="w-7 h-7 rounded-full bg-spider-500/20 border border-spider-400/50 flex items-center justify-center text-xs font-bold text-spider-300 shrink-0">
+            <div id="user-avatar-initial" class="w-8 h-8 rounded-full bg-spider-500/20 border border-spider-400/50 flex items-center justify-center text-xs font-bold text-spider-300 shrink-0">
               ?
             </div>
             <div class="min-w-0 flex-1">
-              <div id="user-display-name" class="text-xs font-semibold text-slate-200 truncate">Account</div>
+              <div id="user-display-name" class="text-xs font-semibold text-slate-100 truncate">Account</div>
               <div class="text-[10px] text-spider-400 flex items-center gap-1">
                 <span class="w-1.5 h-1.5 rounded-full bg-spider-400 animate-pulse"></span>
-                <span id="user-display-status">Memory Active</span>
+                <span id="user-display-status" class="truncate">Memory Active</span>
               </div>
             </div>
           </div>
-          <i data-lucide="more-vertical" class="w-4 h-4 text-slate-400 shrink-0"></i>
+          <i data-lucide="chevrons-up-down" class="w-4 h-4 text-slate-400 shrink-0"></i>
         </button>
 
         <!-- User Dropdown Menu -->
-        <div id="user-menu-dropdown" class="hidden absolute bottom-full left-0 right-0 mb-2 p-1.5 rounded-xl bg-[#0a140e] border border-spider-500/20 shadow-2xl space-y-1 z-50">
-          <button id="guest-sign-in-btn" type="button" class="hidden w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-spider-400 bg-spider-500/10 hover:bg-spider-500/20 transition-colors">
+        <div id="user-menu-dropdown" class="hidden absolute bottom-full left-0 right-0 mb-2 p-1.5 rounded-2xl bg-[#0c1a12] border border-spider-500/25 shadow-2xl space-y-0.5 z-50">
+          <button id="guest-sign-in-btn" type="button" class="hidden w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-spider-300 bg-spider-500/15 hover:bg-spider-500/25 transition-colors">
             <i data-lucide="user-plus" class="w-4 h-4"></i>
-            <span>Sign In / Create Account</span>
+            <span>Log in / Sign up</span>
           </button>
-          <button id="open-account-settings-btn" type="button" class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-200 hover:bg-dark-800 hover:text-white transition-colors">
+          <button id="open-account-settings-btn" type="button" class="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-slate-200 hover:bg-dark-800 hover:text-white transition-colors">
             <i data-lucide="settings" class="w-4 h-4 text-spider-400"></i>
-            <span>Account & Memories</span>
+            <span>Settings</span>
           </button>
-          <button id="export-chat-menu-btn" type="button" class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-200 hover:bg-dark-800 hover:text-white transition-colors">
-            <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+          <button id="sidebar-memory-btn" type="button" class="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-slate-200 hover:bg-dark-800 hover:text-white transition-colors">
+            <i data-lucide="brain" class="w-4 h-4 text-emerald-400"></i>
+            <span>Memory</span>
+          </button>
+          <button id="sidebar-voice-settings-btn" type="button" class="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-slate-200 hover:bg-dark-800 hover:text-white transition-colors">
+            <i data-lucide="audio-lines" class="w-4 h-4 text-teal-400"></i>
+            <span>Voice settings</span>
+          </button>
+          <button id="export-chat-menu-btn" type="button" class="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-slate-200 hover:bg-dark-800 hover:text-white transition-colors">
+            <i data-lucide="download" class="w-4 h-4 text-sky-400"></i>
             <span>Export Chat</span>
           </button>
           <div class="border-t border-white/5 my-1"></div>
-          <button id="logout-btn" type="button" class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors">
+          <button id="logout-btn" type="button" class="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors">
             <i data-lucide="log-out" class="w-4 h-4"></i>
-            <span>Log Out</span>
+            <span>Log out</span>
           </button>
         </div>
       </div>
 
-      <!-- Action Utilities -->
-      <div class="flex items-center justify-between text-[11px] text-slate-400 px-1 pt-1">
-        <button id="shortcuts-modal-btn" class="hover:text-slate-200 flex items-center gap-1">
-          <i data-lucide="keyboard" class="w-3 h-3"></i>
-          Shortcuts
+      <!-- Compact Utility Row -->
+      <div class="flex items-center justify-between gap-1 text-[11px] text-slate-400 px-0.5">
+        <button id="shortcuts-modal-btn" type="button" class="min-h-[36px] px-2 rounded-lg hover:bg-white/5 hover:text-slate-200 flex items-center gap-1.5 transition-colors">
+          <i data-lucide="keyboard" class="w-3.5 h-3.5"></i>
+          <span>Shortcuts</span>
         </button>
-        <span id="pwa-install-btn" class="hidden cursor-pointer text-spider-400 hover:text-spider-300 font-medium flex items-center gap-1">
-          <i data-lucide="smartphone" class="w-3 h-3"></i>
-          Install App
-        </span>
+        <button id="pwa-install-btn" type="button" class="hidden min-h-[36px] px-2 rounded-lg hover:bg-spider-500/10 text-spider-400 hover:text-spider-300 font-semibold flex items-center gap-1.5 transition-colors">
+          <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+          <span>Install App</span>
+        </button>
       </div>
     </div>
   </aside>
@@ -168,33 +183,35 @@
   <main class="flex-1 min-w-0 w-full flex flex-col h-full overflow-hidden bg-dark-950 relative z-10">
     
     <!-- Top Bar Navigation (Desktop & Mobile) -->
-    <header class="h-14 border-b border-spider-500/10 px-2.5 md:px-4 flex items-center justify-between gap-2 bg-dark-900/70 backdrop-blur-md z-10 shrink-0">
-      <div class="flex items-center gap-2 md:gap-3 flex-1 min-w-0">
+    <header class="h-14 border-b border-spider-500/10 px-2 md:px-4 flex items-center justify-between gap-2 bg-dark-900/75 backdrop-blur-md z-10 shrink-0 safe-top-bar">
+      <div class="flex items-center gap-1.5 min-w-0 flex-1">
         <!-- Hamburger Menu for Mobile -->
-        <button id="open-sidebar-btn" type="button" aria-label="Open Menu" class="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 p-2 text-slate-400 hover:text-white rounded-lg hover:bg-white/5">
+        <button id="open-sidebar-btn" type="button" aria-label="Open Menu" class="md:hidden min-w-[44px] min-h-[44px] flex items-center justify-center shrink-0 text-slate-300 hover:text-white rounded-xl hover:bg-white/5 transition-colors">
           <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <!-- Expand Sidebar Button for Desktop (shown when collapsed) -->
+        <button id="expand-sidebar-btn" type="button" aria-label="Expand sidebar" title="Show sidebar" class="hidden min-w-[40px] min-h-[40px] items-center justify-center shrink-0 text-slate-300 hover:text-white rounded-xl hover:bg-white/5 transition-colors">
+          <i data-lucide="panel-left-open" class="w-5 h-5"></i>
         </button>
         <!-- Spider Avatar & Active Chat Title -->
         <div class="flex items-center gap-2.5 flex-1 min-w-0 justify-center md:justify-start">
-          <img src="/static/images/spider-avatar.png" alt="Spider Logo" class="w-7 h-7 rounded-lg spider-avatar hidden md:block object-cover shrink-0">
-          <div class="min-w-0 flex-1">
-            <h2 id="active-chat-title" class="font-semibold text-sm text-slate-200 md:max-w-md truncate text-center md:text-left">
+          <img src="/static/images/spider-avatar.png" alt="GoldSea AI" class="w-7 h-7 rounded-lg spider-avatar hidden md:block object-cover shrink-0">
+          <div class="min-w-0 flex-1 md:flex-initial">
+            <h2 id="active-chat-title" class="font-semibold text-sm text-slate-100 md:max-w-md truncate text-center md:text-left">
               New Conversation
             </h2>
-            <p class="text-[10px] text-slate-400 hidden md:block">Direct, verified answers with live web grounding</p>
           </div>
         </div>
       </div>
 
-      <div class="flex items-center gap-1 md:gap-2 shrink-0">
-        <!-- Quick Action Trigger Button -->
-        <button id="open-quick-actions-btn" type="button" title="Quick Actions" aria-label="Quick Actions" class="flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-2 md:px-2.5 md:py-1.5 text-xs text-slate-300 bg-dark-850 hover:bg-dark-800 border border-spider-500/20 rounded-lg transition-colors shrink-0">
-          <i data-lucide="zap" class="w-4 h-4 md:w-3.5 md:h-3.5 text-spider-400"></i>
-          <span class="hidden md:inline">Quick Actions</span>
-          <span class="hidden md:inline text-[10px] font-mono text-slate-400 bg-white/5 px-1 rounded ml-1">Ctrl+K</span>
+      <div class="flex items-center gap-1 shrink-0">
+        <!-- Quick Action Trigger Button (icon-only on mobile, compact pill on desktop) -->
+        <button id="open-quick-actions-btn" type="button" title="Quick Actions" aria-label="Quick Actions" class="flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-[38px] md:px-3 text-xs text-slate-200 bg-dark-850/90 hover:bg-dark-800 border border-spider-500/20 rounded-xl transition-colors shrink-0">
+          <i data-lucide="zap" class="w-4 h-4 text-spider-400"></i>
+          <span class="hidden md:inline font-medium">Actions</span>
         </button>
-        <!-- Clear / Reset Chat -->
-        <button id="header-new-chat-btn" type="button" title="Start New Chat" aria-label="Start New Chat" class="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-2 text-slate-400 hover:text-spider-400 rounded-lg hover:bg-white/5 transition-colors shrink-0">
+        <!-- Start New Chat -->
+        <button id="header-new-chat-btn" type="button" title="Start New Chat" aria-label="Start New Chat" class="min-w-[44px] min-h-[44px] md:min-w-[38px] md:min-h-[38px] flex items-center justify-center text-slate-300 hover:text-spider-400 rounded-xl hover:bg-white/5 transition-colors shrink-0">
           <i data-lucide="square-pen" class="w-4 h-4"></i>
         </button>
       </div>
@@ -212,79 +229,119 @@
     </div>
 
     <!-- Chat Messages Scroll Area -->
-    <div id="messages-container" class="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-3 md:p-6 space-y-4 md:space-y-6">
+    <div id="messages-container" class="flex-1 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-3 md:p-6 space-y-4 md:space-y-6 relative">
       
-      <!-- Welcome & Quick Action Grid (Shown when chat is empty) -->
-      <div id="welcome-view" class="max-w-2xl mx-auto py-6 sm:py-10 space-y-8">
+      <!-- Welcome Hero & Compact 2-Column Shortcut Grid (Fits neatly above composer on phones) -->
+      <div id="welcome-view" class="max-w-2xl mx-auto py-1 sm:py-8 space-y-3 sm:space-y-6">
         
-        <div class="text-center space-y-3">
-          <!-- Featured Spider Mascot Avatar -->
-          <div class="relative inline-block">
-            <img src="/static/images/spider-avatar.png" alt="Spider Mascot" class="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl spider-avatar object-cover shadow-xl shadow-spider-500/30 border-2 border-spider-400/60 transition-transform hover:scale-105">
-            <span class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-spider-500 border-2 border-dark-950 flex items-center justify-center text-xs text-dark-950 font-bold shadow-md">🌿</span>
+        <div class="text-center space-y-1.5 sm:space-y-3">
+          <!-- Cute Waving Jumping-Spider Mascot (Original Inline SVG) -->
+          <div class="hero-mascot-wave relative inline-flex items-center justify-center w-14 h-14 sm:w-20 sm:h-20 mx-auto">
+            <svg viewBox="0 0 160 160" class="w-full h-full drop-shadow-[0_8px_20px_rgba(34,197,94,0.3)]" aria-hidden="true">
+              <defs>
+                <radialGradient id="heroBodyGrad" cx="42%" cy="32%" r="65%">
+                  <stop offset="0%" stop-color="#4ade80"/>
+                  <stop offset="55%" stop-color="#16a34a"/>
+                  <stop offset="100%" stop-color="#0b3b20"/>
+                </radialGradient>
+              </defs>
+              <!-- Little waving paws -->
+              <ellipse cx="26" cy="96" rx="11" ry="8" fill="#15803d" transform="rotate(-24 26 96)"/>
+              <ellipse cx="134" cy="96" rx="11" ry="8" fill="#15803d" transform="rotate(24 134 96)"/>
+              <ellipse cx="54" cy="134" rx="10" ry="7" fill="#14532d"/>
+              <ellipse cx="106" cy="134" rx="10" ry="7" fill="#14532d"/>
+              <!-- Cute antennae/ears -->
+              <path d="M52 46 Q42 24 54 22 Q64 21 64 42 Z" fill="#15803d"/>
+              <path d="M108 46 Q118 24 106 22 Q96 21 96 42 Z" fill="#15803d"/>
+              <!-- Fuzzy round jumping-spider head/body -->
+              <ellipse cx="80" cy="84" rx="52" ry="48" fill="url(#heroBodyGrad)" stroke="#86efac" stroke-opacity="0.45" stroke-width="2.5"/>
+              <!-- Tiny side accent eyes -->
+              <circle cx="38" cy="74" r="6" fill="#052e16"/>
+              <circle cx="36" cy="72" r="2" fill="#fff"/>
+              <circle cx="122" cy="74" r="6" fill="#052e16"/>
+              <circle cx="120" cy="72" r="2" fill="#fff"/>
+              <!-- Big glossy main eyes -->
+              <circle cx="62" cy="78" r="16" fill="#041c0d"/>
+              <circle cx="98" cy="78" r="16" fill="#041c0d"/>
+              <circle cx="57" cy="72" r="5.5" fill="#fff"/>
+              <circle cx="68" cy="84" r="2.2" fill="#a7f3d0"/>
+              <circle cx="93" cy="72" r="5.5" fill="#fff"/>
+              <circle cx="104" cy="84" r="2.2" fill="#a7f3d0"/>
+              <!-- Rosy cheeks & smile -->
+              <ellipse cx="45" cy="96" rx="7" ry="4" fill="#4ade80" opacity="0.45"/>
+              <ellipse cx="115" cy="96" rx="7" ry="4" fill="#4ade80" opacity="0.45"/>
+              <path d="M68 100 Q80 112 92 100" fill="none" stroke="#052e16" stroke-width="4" stroke-linecap="round"/>
+            </svg>
           </div>
-          <h2 class="text-xl sm:text-2xl font-bold text-white tracking-tight">
-            Hello <span id="welcome-user-name">there</span>, what would you like to know?
+          <h2 id="welcome-greeting" class="text-lg sm:text-2xl font-bold text-white tracking-tight px-2">
+            Good evening, <span id="welcome-user-name">Guest</span>
           </h2>
-          <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
-            Your personal assistant is direct, remembers your preferences, verifies facts with web search, and never hallucinates.
+          <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto px-2">
+            Direct answers, memory, and live web search — type or talk anytime.
           </p>
+
+          <!-- Prominent Tidy Voice Entry + Web Search Badge -->
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <button id="hero-voice-btn" type="button" class="talk-voice-cta min-h-[44px] px-4 py-2 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-white">
+              <i data-lucide="audio-lines" class="w-4 h-4 text-spider-300"></i>
+              <span>Talk to GoldSea</span>
+            </button>
+            <span class="min-h-[36px] px-3 rounded-full inline-flex items-center gap-1.5 text-[11px] font-medium text-spider-300 bg-spider-500/10 border border-spider-500/20">
+              <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+              Web search ready
+            </span>
+          </div>
         </div>
 
-        <!-- 6 Home Screen Quick Action Cards -->
-        <div class="space-y-3">
-          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 px-1">Daily-Use Shortcuts</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            
-            <button data-quick-action="summarize" class="quick-action-card group text-left p-3.5 rounded-xl bg-dark-900/80 hover:bg-dark-850 border border-spider-500/10 hover:border-spider-500/40 transition-all hover:-translate-y-0.5 active:translate-y-0">
-              <div class="flex items-center gap-2.5 text-spider-400 font-medium text-xs mb-1">
-                <i data-lucide="file-text" class="w-4 h-4"></i>
-                <span>Summarize this text</span>
-              </div>
-              <p class="text-[11px] text-slate-400 group-hover:text-slate-300">Condense articles or notes into clean, punchy takeaways.</p>
-            </button>
+        <!-- Compact 2-Column Shortcut Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5 pt-1">
+          <button data-quick-action="summarize" type="button" class="shortcut-tile group">
+            <div class="flex items-center gap-2 text-spider-400 font-semibold text-xs">
+              <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
+              <span class="truncate">Summarize</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug line-clamp-1 sm:line-clamp-2">Condense articles or notes fast.</p>
+          </button>
 
-            <button data-quick-action="grammar" class="quick-action-card group text-left p-3.5 rounded-xl bg-dark-900/80 hover:bg-dark-850 border border-spider-500/10 hover:border-spider-500/40 transition-all hover:-translate-y-0.5 active:translate-y-0">
-              <div class="flex items-center gap-2.5 text-emerald-400 font-medium text-xs mb-1">
-                <i data-lucide="spell-check" class="w-4 h-4"></i>
-                <span>Fix my grammar</span>
-              </div>
-              <p class="text-[11px] text-slate-400 group-hover:text-slate-300">Polish tone, sentence structure, and vocabulary instantly.</p>
-            </button>
+          <button data-quick-action="grammar" type="button" class="shortcut-tile group">
+            <div class="flex items-center gap-2 text-emerald-400 font-semibold text-xs">
+              <i data-lucide="spell-check" class="w-4 h-4 shrink-0"></i>
+              <span class="truncate">Fix grammar</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug line-clamp-1 sm:line-clamp-2">Polish tone and clarity.</p>
+          </button>
 
-            <button data-quick-action="eli5" class="quick-action-card group text-left p-3.5 rounded-xl bg-dark-900/80 hover:bg-dark-850 border border-spider-500/10 hover:border-spider-500/40 transition-all hover:-translate-y-0.5 active:translate-y-0">
-              <div class="flex items-center gap-2.5 text-teal-400 font-medium text-xs mb-1">
-                <i data-lucide="baby" class="w-4 h-4"></i>
-                <span>Explain like I'm new</span>
-              </div>
-              <p class="text-[11px] text-slate-400 group-hover:text-slate-300">Break down complex technical ideas into intuitive analogies.</p>
-            </button>
+          <button data-quick-action="eli5" type="button" class="shortcut-tile group">
+            <div class="flex items-center gap-2 text-teal-400 font-semibold text-xs">
+              <i data-lucide="lightbulb" class="w-4 h-4 shrink-0"></i>
+              <span class="truncate">Explain simply</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug line-clamp-1 sm:line-clamp-2">Easy analogies, no jargon.</p>
+          </button>
 
-            <button data-quick-action="email" class="quick-action-card group text-left p-3.5 rounded-xl bg-dark-900/80 hover:bg-dark-850 border border-spider-500/10 hover:border-spider-500/40 transition-all hover:-translate-y-0.5 active:translate-y-0">
-              <div class="flex items-center gap-2.5 text-green-400 font-medium text-xs mb-1">
-                <i data-lucide="mail" class="w-4 h-4"></i>
-                <span>Draft an email</span>
-              </div>
-              <p class="text-[11px] text-slate-400 group-hover:text-slate-300">Create crisp, professional communications with active voice.</p>
-            </button>
+          <button data-quick-action="email" type="button" class="shortcut-tile group">
+            <div class="flex items-center gap-2 text-green-400 font-semibold text-xs">
+              <i data-lucide="mail" class="w-4 h-4 shrink-0"></i>
+              <span class="truncate">Draft email</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug line-clamp-1 sm:line-clamp-2">Crisp, polite messages.</p>
+          </button>
 
-            <button data-quick-action="debug" class="quick-action-card group text-left p-3.5 rounded-xl bg-dark-900/80 hover:bg-dark-850 border border-spider-500/10 hover:border-spider-500/40 transition-all hover:-translate-y-0.5 active:translate-y-0">
-              <div class="flex items-center gap-2.5 text-lime-400 font-medium text-xs mb-1">
-                <i data-lucide="bug" class="w-4 h-4"></i>
-                <span>Debug my code</span>
-              </div>
-              <p class="text-[11px] text-slate-400 group-hover:text-slate-300">Find the bug, explain the root cause, and get clean fixed code.</p>
-            </button>
+          <button data-quick-action="debug" type="button" class="shortcut-tile group">
+            <div class="flex items-center gap-2 text-lime-400 font-semibold text-xs">
+              <i data-lucide="bug" class="w-4 h-4 shrink-0"></i>
+              <span class="truncate">Debug code</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug line-clamp-1 sm:line-clamp-2">Find bugs and fix cleanly.</p>
+          </button>
 
-            <button data-quick-action="plan" class="quick-action-card group text-left p-3.5 rounded-xl bg-dark-900/80 hover:bg-dark-850 border border-spider-500/10 hover:border-spider-500/40 transition-all hover:-translate-y-0.5 active:translate-y-0">
-              <div class="flex items-center gap-2.5 text-cyan-400 font-medium text-xs mb-1">
-                <i data-lucide="calendar" class="w-4 h-4"></i>
-                <span>Plan my day</span>
-              </div>
-              <p class="text-[11px] text-slate-400 group-hover:text-slate-300">Turn messy to-do lists into high-impact time-blocked schedules.</p>
-            </button>
-
-          </div>
+          <button data-quick-action="plan" type="button" class="shortcut-tile group">
+            <div class="flex items-center gap-2 text-cyan-400 font-semibold text-xs">
+              <i data-lucide="calendar" class="w-4 h-4 shrink-0"></i>
+              <span class="truncate">Plan my day</span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-snug line-clamp-1 sm:line-clamp-2">Time-blocked focus schedule.</p>
+          </button>
         </div>
 
       </div>
@@ -296,65 +353,89 @@
 
     </div>
 
-    <!-- Bottom Input Dock -->
-    <div id="input-dock" class="shrink-0 w-full min-w-0 px-2.5 pt-2.5 md:p-4 safe-bottom-dock bg-dark-900/80 backdrop-blur-md border-t border-spider-500/10">
+    <!-- Floating Scroll-to-Bottom Button -->
+    <button id="scroll-bottom-btn" type="button" aria-label="Scroll to bottom" title="Scroll to bottom" class="hidden absolute right-4 bottom-[132px] md:bottom-[142px] z-20 flex items-center justify-center">
+      <i data-lucide="arrow-down" class="w-4 h-4"></i>
+    </button>
+
+    <!-- Bottom Two-Row Composer Dock -->
+    <div id="input-dock" class="shrink-0 w-full min-w-0 px-2.5 pt-2 md:px-4 md:pt-2.5 safe-bottom-dock bg-dark-950/90 backdrop-blur-md border-t border-spider-500/10 relative z-10">
       <div class="max-w-3xl w-full min-w-0 mx-auto">
         
         <!-- File & Image Attachments Container -->
-        <div id="attachments-container" class="hidden mb-2.5 flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">
+        <div id="attachments-container" class="hidden mb-2 flex flex-wrap gap-2 max-h-36 overflow-y-auto p-1">
           <!-- Dynamic Attachment Previews rendered here -->
         </div>
 
-        <!-- Main Input Container -->
-        <div class="relative flex items-end gap-1 md:gap-2 bg-dark-850 border border-spider-500/20 focus-within:border-spider-400/60 rounded-2xl p-1.5 md:p-2 transition-all shadow-md min-w-0 w-full">
+        <!-- Hidden File Inputs -->
+        <input type="file" id="file-input" class="hidden" multiple accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.xlsx,.csv,.txt,.json,.md,.py,.js">
+        <input type="file" id="image-file-input" class="hidden" multiple accept="image/png,image/jpeg,image/webp,image/gif" capture="environment">
+
+        <!-- Rounded Two-Row Composer Shell -->
+        <div class="composer-shell p-2 pb-1.5 w-full min-w-0 flex flex-col gap-1">
           
-          <!-- Hidden File Input -->
-          <input type="file" id="file-input" class="hidden" multiple accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.xlsx,.csv,.txt,.json,.md,.py,.js">
-          
-          <!-- Attach File Button -->
-          <button id="attach-file-btn" type="button" title="Upload Images, PDFs, Documents, or Code" class="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center shrink-0 p-2 text-slate-400 hover:text-spider-400 rounded-xl hover:bg-white/5 transition-colors">
-            <i data-lucide="paperclip" class="w-5 h-5"></i>
-          </button>
-
-          <!-- Voice Input Button (Web Speech API + MediaRecorder Fallback) -->
-          <button id="voice-input-btn" type="button" title="Voice Input (Speech-to-Text)" class="relative min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center shrink-0 p-2 text-slate-400 hover:text-spider-400 rounded-xl hover:bg-white/5 transition-all">
-            <i data-lucide="mic" class="w-5 h-5"></i>
-            <span id="mic-status-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-spider-400 animate-ping"></span>
-          </button>
-
-          <!-- Live Realtime Voice Call Button -->
-          <button id="live-voice-btn" type="button" title="Live Voice Chat" aria-label="Open Live Voice Chat" class="relative min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center shrink-0 p-2 text-spider-400 hover:text-spider-300 bg-spider-500/10 hover:bg-spider-500/20 border border-spider-500/25 rounded-xl transition-all">
-            <i data-lucide="audio-lines" class="w-5 h-5"></i>
-          </button>
-
-          <!-- Auto-expanding Textarea -->
+          <!-- Row 1: Full-Width Auto-Growing Textarea -->
           <textarea
             id="chat-input"
             rows="1"
-            placeholder="Ask anything direct or paste code / text..."
-            class="flex-1 min-w-0 bg-transparent text-base md:text-sm text-slate-100 placeholder-slate-400 focus:outline-none resize-none py-2.5 md:py-2 px-1 max-h-36 leading-relaxed md:leading-relaxed"
+            placeholder="Message GoldSea..."
+            class="w-full min-w-0 bg-transparent text-slate-100 focus:outline-none resize-none py-1.5 px-2.5"
           ></textarea>
 
-          <!-- Send Button -->
-          <button
-            id="send-btn"
-            type="button"
-            disabled
-            class="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center shrink-0 p-2 rounded-xl bg-spider-500 text-dark-950 hover:bg-spider-400 disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95 shadow-md shadow-spider-500/20"
-          >
-            <i data-lucide="arrow-up" class="w-5 h-5 stroke-[2.5]"></i>
-          </button>
+          <!-- Row 2: Uncrowded Toolbar -->
+          <div class="flex items-center justify-between gap-1.5 min-w-0">
+            <!-- Left Controls: + Menu, Web Search Toggle Chip, Dictation Mic -->
+            <div class="flex items-center gap-1 min-w-0 relative">
+              <div class="relative">
+                <button id="attach-file-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Attach file or image" title="Add file or image" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-300 hover:text-spider-300 hover:bg-white/5 transition-colors shrink-0">
+                  <i data-lucide="plus" class="w-5 h-5"></i>
+                </button>
+                <div id="composer-plus-menu" class="composer-plus-menu hidden" role="menu">
+                  <button id="upload-file-option" type="button" role="menuitem">
+                    <i data-lucide="file-up" class="w-4 h-4 text-spider-400"></i>
+                    <span>Upload file</span>
+                  </button>
+                  <button id="upload-image-option" type="button" role="menuitem">
+                    <i data-lucide="camera" class="w-4 h-4 text-emerald-400"></i>
+                    <span>Upload image / Take photo</span>
+                  </button>
+                </div>
+              </div>
+
+              <button id="web-search-toggle-btn" type="button" aria-pressed="true" title="Toggle web search" class="search-toggle-chip shrink-0">
+                <i data-lucide="globe" class="w-4 h-4 shrink-0"></i>
+                <span class="hidden min-[360px]:inline">Search</span>
+              </button>
+
+              <button id="voice-input-btn" type="button" aria-label="Voice dictation" title="Voice Input (Speech-to-Text)" class="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-300 hover:text-spider-300 hover:bg-white/5 transition-all shrink-0">
+                <i data-lucide="mic" class="w-5 h-5"></i>
+                <span id="mic-status-dot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-spider-400 animate-ping"></span>
+              </button>
+            </div>
+
+            <!-- Right Controls: Live Voice & Send/Stop -->
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="live-voice-btn" type="button" title="Live Voice Chat" aria-label="Open Live Voice Chat" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-spider-300 bg-spider-500/12 hover:bg-spider-500/22 border border-spider-500/30 transition-all active:scale-95 shrink-0">
+                <i data-lucide="audio-lines" class="w-5 h-5"></i>
+              </button>
+
+              <button
+                id="send-btn"
+                type="button"
+                aria-label="Send message"
+                disabled
+                class="composer-send-btn shrink-0"
+              >
+                <i data-lucide="arrow-up" class="w-5 h-5"></i>
+              </button>
+            </div>
+          </div>
 
         </div>
 
-        <!-- Helper hint -->
-        <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400 px-2 pt-1.5 min-w-0">
-          <span class="flex items-center gap-1.5 whitespace-nowrap truncate min-w-0">
-            <i data-lucide="globe" class="w-3 h-3 text-spider-400 shrink-0"></i>
-            <span class="sm:hidden">Live web grounding</span>
-            <span class="hidden sm:inline">Live web grounding automatic</span>
-          </span>
-          <span class="touch-hide hidden md:inline whitespace-nowrap shrink-0">Press <kbd class="font-mono bg-white/5 px-1 rounded">Enter</kbd> to send, <kbd class="font-mono bg-white/5 px-1 rounded">Shift+Enter</kbd> for newline</span>
+        <!-- Subtle Desktop-Only Keyboard Hint -->
+        <div class="touch-hide hidden md:flex items-center justify-end text-[11px] text-slate-500 px-2 pt-1.5">
+          <span><kbd class="font-mono bg-white/5 px-1 rounded">Enter</kbd> to send · <kbd class="font-mono bg-white/5 px-1 rounded">Shift+Enter</kbd> for new line</span>
         </div>
 
       </div>
@@ -925,108 +1006,215 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
+  <!-- Floating Minimized Voice Mini-Bar -->
+  <div id="voice-mini-bar" class="hidden" role="status" aria-live="polite">
+    <span class="w-2.5 h-2.5 rounded-full bg-spider-400 animate-pulse shrink-0"></span>
+    <span id="voice-mini-label" class="text-xs font-semibold text-white whitespace-nowrap max-w-[120px] truncate">Maya · Live</span>
+    <button id="voice-mini-mute-btn" type="button" aria-label="Mute microphone" title="Mute" class="bg-white/5 hover:bg-white/10 text-slate-200">
+      <i data-lucide="mic" class="w-4 h-4"></i>
+    </button>
+    <button id="voice-mini-expand-btn" type="button" aria-label="Return to voice screen" title="Expand" class="bg-spider-500/20 hover:bg-spider-500/30 text-spider-300">
+      <i data-lucide="maximize-2" class="w-4 h-4"></i>
+    </button>
+    <button id="voice-mini-end-btn" type="button" aria-label="End voice call" title="End call" class="bg-red-600 hover:bg-red-500 text-white">
+      <i data-lucide="phone-off" class="w-4 h-4"></i>
+    </button>
+  </div>
+
   <!-- =========================================================================
-       Realtime Live Voice Mode Full-Screen Overlay
+       Realtime Live Voice Mode Full-Screen Overlay (Cute Spider Mascot)
        ========================================================================= -->
-  <div id="voice-mode-overlay" data-voice-state="idle" class="hidden fixed inset-0 z-[120] bg-[#040906]/98 backdrop-blur-xl flex flex-col justify-between p-4 sm:p-6 overflow-hidden select-none">
-    <!-- Top Header -->
-    <div class="flex items-center justify-between gap-2 max-w-3xl w-full mx-auto">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <img src="/static/images/spider-avatar.png" alt="GoldSea AI" class="w-8 h-8 rounded-xl spider-avatar object-cover shrink-0">
-        <div class="min-w-0">
-          <div class="text-sm font-bold text-white flex items-center gap-1.5">
-            <span>GoldSea Live</span>
-            <span class="w-2 h-2 rounded-full bg-spider-400 animate-pulse"></span>
-          </div>
-          <div class="text-[11px] text-slate-400 flex items-center gap-2 truncate">
-            <span id="voice-active-name">Maya · Warm</span>
-            <span>•</span>
-            <span id="voice-remaining-label">30 min left today</span>
-          </div>
+  <div id="voice-mode-overlay" data-voice-state="idle" class="hidden fixed inset-0 z-[120] backdrop-blur-xl flex flex-col justify-between p-4 sm:p-6 overflow-hidden select-none safe-top-bar">
+    <!-- Subtle Ambient Floating Sparkles -->
+    <span class="voice-sparkle w-2 h-2 left-[12%] top-[22%]" style="animation-delay:0s"></span>
+    <span class="voice-sparkle w-1.5 h-1.5 right-[16%] top-[28%]" style="animation-delay:1.4s"></span>
+    <span class="voice-sparkle w-2.5 h-2.5 left-[22%] bottom-[28%]" style="animation-delay:2.6s"></span>
+    <span class="voice-sparkle w-1.5 h-1.5 right-[20%] bottom-[32%]" style="animation-delay:3.8s"></span>
+
+    <!-- Top Area: Voice Pill, Time-Left Progress Ring Pill, Minimize & Close -->
+    <div class="relative z-10 flex items-center justify-between gap-2 max-w-3xl w-full mx-auto">
+      <div class="flex items-center gap-2 min-w-0 flex-wrap">
+        <div class="voice-pill">
+          <span id="voice-conn-dot" class="w-2 h-2 rounded-full bg-spider-400 animate-pulse shrink-0"></span>
+          <span id="voice-active-name" class="truncate max-w-[130px] sm:max-w-[180px]">Maya · Warm</span>
+        </div>
+        <div class="voice-pill text-slate-200">
+          <svg class="w-4 h-4 -rotate-90 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="2.6"/>
+            <circle id="voice-progress-ring" cx="12" cy="12" r="9" fill="none" stroke="var(--voice-accent, #22c55e)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="56.55" stroke-dashoffset="0"/>
+          </svg>
+          <span id="voice-remaining-label" class="text-[11px] font-medium whitespace-nowrap">30 min left</span>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="voice-settings-btn" type="button" aria-label="Voice and language settings" title="Voice & Language" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 border border-spider-500/20 text-slate-200 transition-all">
-          <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="voice-minimize-btn" type="button" aria-label="Minimize voice call" title="Minimize to chat" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition-all">
+          <i data-lucide="chevron-down" class="w-5 h-5"></i>
         </button>
-        <button id="voice-close-btn" type="button" aria-label="Close voice mode" title="Close" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition-all">
+        <button id="voice-close-btn" type="button" aria-label="Close voice mode" title="Close" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition-all">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
     </div>
 
-    <!-- Error / Warning Banner -->
-    <div id="voice-error-banner" class="hidden max-w-md w-full mx-auto mt-2 p-3 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-200 text-xs text-center"></div>
+    <!-- Center Stage: Cute Animated Jumping-Spider Mascot + Status + Error + Captions + Languages -->
+    <div class="relative z-10 flex-1 flex flex-col items-center justify-center gap-3 sm:gap-4 my-2 min-h-0">
+      <div class="mascot-stage shrink-0">
+        <div id="voice-orb-ring-outer" class="mascot-aura"></div>
+        <div id="voice-mascot-ring" class="mascot-ring"></div>
 
-    <!-- Center Orb & Live Waveform -->
-    <div class="flex-1 flex flex-col items-center justify-center gap-6 my-4 min-h-0 relative">
-      <div class="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64">
-        <div id="voice-orb-ring-outer" class="voice-orb-ring absolute inset-0 rounded-full border border-spider-400/30 bg-spider-500/5 transition-transform duration-75"></div>
-        <div id="voice-orb" class="voice-orb voice-state-idle relative w-36 h-36 sm:w-44 sm:h-44 rounded-full flex items-center justify-center shadow-2xl transition-transform duration-75">
-          <div class="flex items-center justify-center gap-1.5 h-12">
-            <span class="voice-wave-bar"></span>
-            <span class="voice-wave-bar"></span>
-            <span class="voice-wave-bar"></span>
-            <span class="voice-wave-bar"></span>
-            <span class="voice-wave-bar"></span>
-          </div>
+        <div id="voice-mascot-wrap" class="spider-mascot-wrap" data-emotion="neutral">
+          <svg viewBox="0 0 200 200" class="spider-mascot-svg" role="img" aria-label="GoldSea voice mascot">
+            <defs>
+              <radialGradient id="mascotBodyGrad" cx="42%" cy="30%" r="68%">
+                <stop offset="0%" style="stop-color: var(--voice-accent, #22c55e); stop-opacity: 0.96"/>
+                <stop offset="58%" style="stop-color: color-mix(in srgb, var(--voice-accent, #22c55e) 58%, #0a1f13)"/>
+                <stop offset="100%" style="stop-color: #07190f"/>
+              </radialGradient>
+              <clipPath id="leftEyeClip"><circle cx="74" cy="100" r="21"/></clipPath>
+              <clipPath id="rightEyeClip"><circle cx="126" cy="100" r="21"/></clipPath>
+            </defs>
+
+            <!-- Thinking Floating Dots -->
+            <g class="mascot-think-dots">
+              <circle cx="136" cy="34" r="5" fill="#d1fae5"/>
+              <circle cx="152" cy="24" r="6.5" fill="#a7f3d0"/>
+              <circle cx="168" cy="16" r="4.5" fill="var(--voice-accent, #4ade80)"/>
+            </g>
+
+            <!-- Cute Fuzzy Little Paws / Pedipalps -->
+            <ellipse cx="34" cy="122" rx="14" ry="10" fill="#113822" stroke="var(--voice-accent, #4ade80)" stroke-opacity="0.35" stroke-width="2" transform="rotate(-28 34 122)"/>
+            <ellipse cx="166" cy="122" rx="14" ry="10" fill="#113822" stroke="var(--voice-accent, #4ade80)" stroke-opacity="0.35" stroke-width="2" transform="rotate(28 166 122)"/>
+            <ellipse cx="66" cy="164" rx="13" ry="9" fill="#0d2a19"/>
+            <ellipse cx="134" cy="164" rx="13" ry="9" fill="#0d2a19"/>
+
+            <!-- Perking Little Antennae / Ears -->
+            <g class="mascot-ear-left">
+              <path d="M62 62 Q48 30 64 26 Q77 24 79 54 Z" fill="#113822" stroke="var(--voice-accent, #86efac)" stroke-opacity="0.55" stroke-width="2"/>
+              <circle cx="64" cy="30" r="4" fill="var(--voice-accent, #86efac)" opacity="0.8"/>
+            </g>
+            <g class="mascot-ear-right">
+              <path d="M138 62 Q152 30 136 26 Q123 24 121 54 Z" fill="#113822" stroke="var(--voice-accent, #86efac)" stroke-opacity="0.55" stroke-width="2"/>
+              <circle cx="136" cy="30" r="4" fill="var(--voice-accent, #86efac)" opacity="0.8"/>
+            </g>
+
+            <!-- Soft Fuzzy Round Jumping-Spider Body -->
+            <ellipse cx="100" cy="108" rx="66" ry="60" fill="url(#mascotBodyGrad)" stroke="var(--voice-accent, #86efac)" stroke-opacity="0.48" stroke-width="3"/>
+            <!-- Subtle forehead tuft -->
+            <path d="M86 52 Q100 34 114 52" fill="none" stroke="var(--voice-accent, #86efac)" stroke-opacity="0.4" stroke-width="3" stroke-linecap="round"/>
+
+            <!-- Cute Secondary Jumping-Spider Side Eyes -->
+            <circle cx="43" cy="94" r="8" fill="#03140b"/>
+            <circle cx="40.5" cy="91.5" r="2.6" fill="#fff"/>
+            <circle cx="157" cy="94" r="8" fill="#03140b"/>
+            <circle cx="154.5" cy="91.5" r="2.6" fill="#fff"/>
+
+            <!-- Big Glossy Primary Eyes -->
+            <circle cx="74" cy="100" r="21" fill="#03130a" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
+            <circle cx="126" cy="100" r="21" fill="#03130a" stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
+
+            <!-- Moving Pupils & Catchlights -->
+            <g class="mascot-pupils">
+              <circle cx="74" cy="100" r="11" fill="#0c2b1a"/>
+              <circle cx="67" cy="92" r="6.8" fill="#ffffff"/>
+              <circle cx="81" cy="108" r="2.9" fill="#a7f3d0"/>
+
+              <circle cx="126" cy="100" r="11" fill="#0c2b1a"/>
+              <circle cx="119" cy="92" r="6.8" fill="#ffffff"/>
+              <circle cx="133" cy="108" r="2.9" fill="#a7f3d0"/>
+            </g>
+
+            <!-- Blinking / Sleepy Eyelids -->
+            <rect class="mascot-eyelid" x="52" y="78" width="44" height="44" fill="#113822" clip-path="url(#leftEyeClip)"/>
+            <rect class="mascot-eyelid" x="104" y="78" width="44" height="44" fill="#113822" clip-path="url(#rightEyeClip)"/>
+
+            <!-- Rosy Blushing Cheeks -->
+            <ellipse class="mascot-cheek" cx="53" cy="124" rx="10" ry="6" fill="#86efac" opacity="0.38"/>
+            <ellipse class="mascot-cheek" cx="147" cy="124" rx="10" ry="6" fill="#86efac" opacity="0.38"/>
+
+            <!-- Expressive Mouth (Animated with AI Voice Level) -->
+            <g id="mascot-mouth" class="mascot-mouth">
+              <path d="M84 128 Q100 142 116 128" fill="none" stroke="#03130a" stroke-width="4.5" stroke-linecap="round"/>
+            </g>
+
+            <!-- Muted Sleep Badge (Mic Off) -->
+            <g class="mascot-sleep-badge" transform="translate(132, 134)">
+              <circle cx="20" cy="20" r="18" fill="#dc2626" stroke="#050b07" stroke-width="3"/>
+              <path d="M13 13 L27 27 M20 11 A4 4 0 0 1 24 15 V20 M16 19 A4 4 0 0 0 23 22 M13 20 A7 7 0 0 0 25 25 M20 27 V30" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+            </g>
+          </svg>
         </div>
       </div>
 
-      <div class="text-center space-y-1">
-        <p id="voice-state-label" class="text-base sm:text-lg font-semibold text-spider-300 tracking-wide">Connecting...</p>
-        <p class="text-[11px] text-slate-400">Speak naturally in English, தமிழ், or हिन्दी — interrupt anytime</p>
+      <!-- Friendly Status Text -->
+      <div class="text-center space-y-0.5 px-4">
+        <p id="voice-state-label" class="text-lg sm:text-xl font-bold text-white tracking-tight">Ready</p>
+        <p id="voice-state-subtext" class="text-xs text-slate-300/85">Go ahead, interrupt me anytime</p>
       </div>
 
-      <!-- Live Captions -->
-      <div id="voice-captions-container" class="voice-captions max-w-lg w-full px-3 space-y-2 text-center max-h-36 overflow-y-auto">
-        <p id="voice-caption-user" class="hidden text-xs sm:text-sm text-slate-300 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2"></p>
-        <p id="voice-caption-ai" class="hidden text-xs sm:text-sm text-spider-200 bg-spider-500/10 border border-spider-500/20 rounded-xl px-3.5 py-2"></p>
+      <!-- Friendly Illustrated Error Banner -->
+      <div id="voice-error-banner" class="hidden max-w-md w-full mx-auto p-3 rounded-2xl bg-amber-500/12 border border-amber-400/35 text-amber-100 text-xs flex items-center gap-3">
+        <div id="voice-error-illustration" class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center shrink-0 text-amber-300">
+          <i data-lucide="wifi-off" class="w-5 h-5"></i>
+        </div>
+        <span id="voice-error-text" class="text-left leading-relaxed flex-1"></span>
       </div>
 
-      <!-- Voice & Language Picker Drawer -->
-      <div id="voice-settings-panel" class="hidden fixed inset-x-4 bottom-24 sm:inset-auto sm:right-6 sm:top-20 max-w-sm w-auto sm:w-full mx-auto bg-[#0a140e]/95 backdrop-blur-xl border border-spider-500/30 rounded-2xl shadow-2xl p-4 space-y-3.5 max-h-[72vh] overflow-y-auto z-30">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-bold text-white flex items-center gap-2">
-            <i data-lucide="audio-lines" class="w-4 h-4 text-spider-400"></i>
-            Voice & Language
-          </h3>
-          <button id="voice-settings-close-btn" type="button" class="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-white rounded-lg">
-            <i data-lucide="x" class="w-4 h-4"></i>
-          </button>
-        </div>
+      <!-- Soft Chat-Style Live Captions -->
+      <div id="voice-captions-container" class="voice-captions max-w-lg w-full px-2 flex flex-col gap-2 max-h-28 overflow-y-auto">
+        <p id="voice-caption-user" class="hidden voice-caption-bubble w-fit text-xs sm:text-sm text-slate-200 bg-white/10 border border-white/10 ml-auto max-w-[90%] text-right"></p>
+        <p id="voice-caption-ai" class="hidden voice-caption-bubble w-fit text-xs sm:text-sm text-spider-100 bg-spider-500/15 border border-spider-400/25 mr-auto max-w-[92%] text-left"></p>
+      </div>
 
-        <div class="space-y-1.5">
-          <label for="voice-language-select" class="block text-[11px] font-medium text-slate-300">Language</label>
-          <select id="voice-language-select" class="w-full min-h-[44px] bg-dark-850 border border-spider-500/25 focus:border-spider-400 rounded-xl px-3 text-base sm:text-xs text-slate-100 focus:outline-none">
-            <option value="auto">Auto (Auto-detect)</option>
-            <option value="en">English</option>
-            <option value="ta">தமிழ் (Tamil)</option>
-            <option value="hi">हिन्दी (Hindi)</option>
-          </select>
-        </div>
+      <!-- Easy-Tap Language Chip Row (Auto, English, தமிழ், हिन्दी) -->
+      <div id="voice-lang-chips" class="flex flex-wrap items-center justify-center gap-1.5 px-2">
+        <button type="button" class="voice-lang-chip is-active" data-lang="auto">Auto</button>
+        <button type="button" class="voice-lang-chip" data-lang="en">English</button>
+        <button type="button" class="voice-lang-chip" data-lang="ta">தமிழ்</button>
+        <button type="button" class="voice-lang-chip" data-lang="hi">हिन्दी</button>
+      </div>
+      <select id="voice-language-select" class="hidden" aria-hidden="true">
+        <option value="auto">Auto</option>
+        <option value="en">English</option>
+        <option value="ta">தமிழ்</option>
+        <option value="hi">हिन्दी</option>
+      </select>
+    </div>
 
-        <div class="space-y-2">
-          <div class="text-[11px] font-medium text-slate-300">Choose Voice (3 Female · 2 Male)</div>
-          <div id="voice-picker-list" class="space-y-2"></div>
-        </div>
+    <!-- Bottom Floating Rounded Control Dock -->
+    <div class="relative z-10 flex justify-center pb-1 safe-bottom-dock">
+      <div class="voice-dock">
+        <button id="voice-captions-toggle-btn" type="button" aria-pressed="true" title="Toggle live captions" aria-label="Toggle live captions" class="voice-dock-btn is-active">
+          <i data-lucide="subtitles" class="w-5 h-5"></i>
+        </button>
+
+        <button id="voice-mute-btn" type="button" aria-pressed="false" title="Mute microphone" aria-label="Mute microphone" class="voice-dock-btn">
+          <i data-lucide="mic" class="w-5 h-5"></i>
+        </button>
+
+        <button id="voice-end-btn" type="button" title="End voice call" aria-label="End voice call" class="voice-dock-btn is-end">
+          <i data-lucide="phone-off" class="w-6 h-6"></i>
+        </button>
+
+        <button id="voice-settings-btn" type="button" aria-label="Choose voice" title="Choose voice" class="voice-dock-btn">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+        </button>
       </div>
     </div>
 
-    <!-- Bottom Controls (44px+ touch targets) -->
-    <div class="max-w-md w-full mx-auto flex items-center justify-center gap-4 pb-2 safe-bottom-dock">
-      <button id="voice-captions-toggle-btn" type="button" aria-pressed="true" title="Toggle live captions" aria-label="Toggle live captions" class="min-w-[56px] min-h-[56px] flex items-center justify-center rounded-full border border-spider-500/40 bg-spider-500/15 text-spider-400 hover:bg-spider-500/25 transition-all active:scale-95">
-        <i data-lucide="subtitles" class="w-6 h-6"></i>
-      </button>
-
-      <button id="voice-mute-btn" type="button" aria-pressed="false" title="Mute microphone" aria-label="Mute microphone" class="min-w-[60px] min-h-[60px] flex items-center justify-center rounded-full border border-spider-500/30 bg-dark-850 text-slate-100 hover:bg-dark-800 transition-all active:scale-95">
-        <i data-lucide="mic" class="w-6 h-6"></i>
-      </button>
-
-      <button id="voice-end-btn" type="button" title="End voice call" aria-label="End voice call" class="min-w-[60px] min-h-[60px] flex items-center justify-center rounded-full bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-600/30 transition-all active:scale-95">
-        <i data-lucide="phone-off" class="w-6 h-6"></i>
-      </button>
+    <!-- Voice Picker Bottom Sheet (Sibling above dock so it never clips behind controls) -->
+    <div id="voice-settings-panel" class="hidden voice-sheet fixed inset-x-0 bottom-0 sm:inset-auto sm:right-6 sm:top-20 sm:max-w-sm w-full p-4 pb-6 space-y-3 max-h-[75vh] overflow-y-auto z-50 safe-bottom-dock">
+      <div class="w-10 h-1 rounded-full bg-white/20 mx-auto sm:hidden mb-1"></div>
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-spider-400"></i>
+          Choose Voice
+        </h3>
+        <button id="voice-settings-close-btn" type="button" aria-label="Close voice picker" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-white rounded-full hover:bg-white/5">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="voice-picker-list" class="space-y-2"></div>
     </div>
   </div>
 
