@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from backend.config import APP_NAME, APP_VERSION, ENVIRONMENT, APP_BASE_URL, validate_production_config
 from backend.database import init_db
-from backend.routers import auth, account, chat, conversations, memory, search, voice
+from backend.routers import auth, account, appearance, chat, conversations, memory, search, voice
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -73,6 +73,7 @@ app.include_router(conversations.router)
 app.include_router(memory.router)
 app.include_router(search.router)
 app.include_router(voice.router)
+app.include_router(appearance.router)
 
 # Health check endpoint for Render
 @app.get("/health")

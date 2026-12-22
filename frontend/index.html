@@ -13,6 +13,32 @@
   <link rel="icon" type="image/png" href="/static/images/spider-avatar.png">
   <link rel="apple-touch-icon" href="/static/images/spider-avatar.png">
   
+  <script>
+    /* Zero-FOUC theme bootstrap before first paint */
+    (function () {
+      try {
+        var raw = localStorage.getItem('goldsea_appearance_v1');
+        if (raw) {
+          var p = JSON.parse(raw);
+          var r = document.documentElement;
+          if (p.theme) r.setAttribute('data-theme', p.theme);
+          if (p.mode) {
+            var eff = p.mode;
+            if (eff === 'system') eff = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+            r.setAttribute('data-mode', eff);
+            r.classList.toggle('dark', eff !== 'light');
+            r.classList.toggle('light', eff === 'light');
+          }
+          if (p.plainMode) r.setAttribute('data-plain', 'true');
+          if (p.fontSize) r.setAttribute('data-font-size', p.fontSize);
+          if (p.density) r.setAttribute('data-density', p.density);
+          if (p.radius) r.setAttribute('data-radius', p.radius);
+          if (p.bubbleStyle) r.setAttribute('data-bubbles', p.bubbleStyle);
+          if (p.fontFamily) r.setAttribute('data-font', p.fontFamily);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -22,19 +48,21 @@
         extend: {
           colors: {
             spider: {
-              300: '#86efac',
-              400: '#4ade80',
-              500: '#22c55e',
-              600: '#16a34a',
-              700: '#15803d',
+              100: 'rgb(var(--accent-text-rgb) / <alpha-value>)',
+              200: 'rgb(var(--accent-text-rgb) / <alpha-value>)',
+              300: 'rgb(var(--accent-text-rgb) / <alpha-value>)',
+              400: 'rgb(var(--accent-text-rgb) / <alpha-value>)',
+              500: 'rgb(var(--accent-rgb) / <alpha-value>)',
+              600: 'rgb(var(--accent-hover-rgb) / <alpha-value>)',
+              700: 'rgb(var(--accent-hover-rgb) / <alpha-value>)',
             },
             dark: {
-              950: '#060d09',
-              900: '#0a140e',
-              850: '#0e1d15',
-              800: '#13261c',
-              750: '#193325',
-              700: '#214230',
+              950: 'rgb(var(--bg-rgb) / <alpha-value>)',
+              900: 'rgb(var(--bg-elevated-rgb) / <alpha-value>)',
+              850: 'rgb(var(--surface-rgb) / <alpha-value>)',
+              800: 'rgb(var(--surface-2-rgb) / <alpha-value>)',
+              750: 'rgb(var(--surface-2-rgb) / <alpha-value>)',
+              700: 'rgb(var(--surface-2-rgb) / <alpha-value>)',
             }
           }
         }
@@ -141,6 +169,10 @@
             <i data-lucide="user-plus" class="w-4 h-4"></i>
             <span>Log in / Sign up</span>
           </button>
+          <button id="sidebar-appearance-btn" type="button" class="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-slate-200 hover:bg-dark-800 hover:text-white transition-colors">
+            <i data-lucide="palette" class="w-4 h-4 text-spider-400"></i>
+            <span>Appearance</span>
+          </button>
           <button id="open-account-settings-btn" type="button" class="w-full min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-slate-200 hover:bg-dark-800 hover:text-white transition-colors">
             <i data-lucide="settings" class="w-4 h-4 text-spider-400"></i>
             <span>Settings</span>
@@ -235,42 +267,36 @@
       <div id="welcome-view" class="max-w-2xl mx-auto py-1 sm:py-8 space-y-3 sm:space-y-6">
         
         <div class="text-center space-y-1.5 sm:space-y-3">
-          <!-- Cute Waving Jumping-Spider Mascot (Original Inline SVG) -->
+          <!-- Cute Waving Jumping-Spider Mascot (Theme-Tinted SVG) -->
           <div class="hero-mascot-wave relative inline-flex items-center justify-center w-14 h-14 sm:w-20 sm:h-20 mx-auto">
-            <svg viewBox="0 0 160 160" class="w-full h-full drop-shadow-[0_8px_20px_rgba(34,197,94,0.3)]" aria-hidden="true">
+            <svg viewBox="0 0 160 160" class="w-full h-full" style="filter: drop-shadow(0 8px 20px var(--glow))" aria-hidden="true">
               <defs>
                 <radialGradient id="heroBodyGrad" cx="42%" cy="32%" r="65%">
-                  <stop offset="0%" stop-color="#4ade80"/>
-                  <stop offset="55%" stop-color="#16a34a"/>
-                  <stop offset="100%" stop-color="#0b3b20"/>
+                  <stop offset="0%" style="stop-color: var(--accent); stop-opacity: 0.95"/>
+                  <stop offset="58%" style="stop-color: color-mix(in srgb, var(--accent) 55%, #0d1216)"/>
+                  <stop offset="100%" style="stop-color: color-mix(in srgb, var(--accent) 20%, #070a0d)"/>
                 </radialGradient>
               </defs>
-              <!-- Little waving paws -->
-              <ellipse cx="26" cy="96" rx="11" ry="8" fill="#15803d" transform="rotate(-24 26 96)"/>
-              <ellipse cx="134" cy="96" rx="11" ry="8" fill="#15803d" transform="rotate(24 134 96)"/>
-              <ellipse cx="54" cy="134" rx="10" ry="7" fill="#14532d"/>
-              <ellipse cx="106" cy="134" rx="10" ry="7" fill="#14532d"/>
-              <!-- Cute antennae/ears -->
-              <path d="M52 46 Q42 24 54 22 Q64 21 64 42 Z" fill="#15803d"/>
-              <path d="M108 46 Q118 24 106 22 Q96 21 96 42 Z" fill="#15803d"/>
-              <!-- Fuzzy round jumping-spider head/body -->
-              <ellipse cx="80" cy="84" rx="52" ry="48" fill="url(#heroBodyGrad)" stroke="#86efac" stroke-opacity="0.45" stroke-width="2.5"/>
-              <!-- Tiny side accent eyes -->
-              <circle cx="38" cy="74" r="6" fill="#052e16"/>
+              <ellipse cx="26" cy="96" rx="11" ry="8" style="fill: color-mix(in srgb, var(--accent) 38%, #0c1216)" transform="rotate(-24 26 96)"/>
+              <ellipse cx="134" cy="96" rx="11" ry="8" style="fill: color-mix(in srgb, var(--accent) 38%, #0c1216)" transform="rotate(24 134 96)"/>
+              <ellipse cx="54" cy="134" rx="10" ry="7" style="fill: color-mix(in srgb, var(--accent) 28%, #090d10)"/>
+              <ellipse cx="106" cy="134" rx="10" ry="7" style="fill: color-mix(in srgb, var(--accent) 28%, #090d10)"/>
+              <path d="M52 46 Q42 24 54 22 Q64 21 64 42 Z" style="fill: color-mix(in srgb, var(--accent) 38%, #0c1216)"/>
+              <path d="M108 46 Q118 24 106 22 Q96 21 96 42 Z" style="fill: color-mix(in srgb, var(--accent) 38%, #0c1216)"/>
+              <ellipse cx="80" cy="84" rx="52" ry="48" fill="url(#heroBodyGrad)" style="stroke: var(--accent); stroke-opacity: 0.45" stroke-width="2.5"/>
+              <circle cx="38" cy="74" r="6" fill="#070a0d"/>
               <circle cx="36" cy="72" r="2" fill="#fff"/>
-              <circle cx="122" cy="74" r="6" fill="#052e16"/>
+              <circle cx="122" cy="74" r="6" fill="#070a0d"/>
               <circle cx="120" cy="72" r="2" fill="#fff"/>
-              <!-- Big glossy main eyes -->
-              <circle cx="62" cy="78" r="16" fill="#041c0d"/>
-              <circle cx="98" cy="78" r="16" fill="#041c0d"/>
+              <circle cx="62" cy="78" r="16" fill="#070a0d"/>
+              <circle cx="98" cy="78" r="16" fill="#070a0d"/>
               <circle cx="57" cy="72" r="5.5" fill="#fff"/>
-              <circle cx="68" cy="84" r="2.2" fill="#a7f3d0"/>
+              <circle cx="68" cy="84" r="2.2" style="fill: var(--accent)"/>
               <circle cx="93" cy="72" r="5.5" fill="#fff"/>
-              <circle cx="104" cy="84" r="2.2" fill="#a7f3d0"/>
-              <!-- Rosy cheeks & smile -->
-              <ellipse cx="45" cy="96" rx="7" ry="4" fill="#4ade80" opacity="0.45"/>
-              <ellipse cx="115" cy="96" rx="7" ry="4" fill="#4ade80" opacity="0.45"/>
-              <path d="M68 100 Q80 112 92 100" fill="none" stroke="#052e16" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="104" cy="84" r="2.2" style="fill: var(--accent)"/>
+              <ellipse cx="45" cy="96" rx="7" ry="4" fill="#fff" opacity="0.28"/>
+              <ellipse cx="115" cy="96" rx="7" ry="4" fill="#fff" opacity="0.28"/>
+              <path d="M68 100 Q80 112 92 100" fill="none" stroke="#070a0d" stroke-width="4" stroke-linecap="round"/>
             </svg>
           </div>
           <h2 id="welcome-greeting" class="text-lg sm:text-2xl font-bold text-white tracking-tight px-2">
@@ -312,7 +338,7 @@
           </button>
 
           <button data-quick-action="eli5" type="button" class="shortcut-tile group">
-            <div class="flex items-center gap-2 text-teal-400 font-semibold text-xs">
+            <div class="flex items-center gap-2 text-spider-400 font-semibold text-xs">
               <i data-lucide="lightbulb" class="w-4 h-4 shrink-0"></i>
               <span class="truncate">Explain simply</span>
             </div>
@@ -320,7 +346,7 @@
           </button>
 
           <button data-quick-action="email" type="button" class="shortcut-tile group">
-            <div class="flex items-center gap-2 text-green-400 font-semibold text-xs">
+            <div class="flex items-center gap-2 text-spider-400 font-semibold text-xs">
               <i data-lucide="mail" class="w-4 h-4 shrink-0"></i>
               <span class="truncate">Draft email</span>
             </div>
@@ -328,7 +354,7 @@
           </button>
 
           <button data-quick-action="debug" type="button" class="shortcut-tile group">
-            <div class="flex items-center gap-2 text-lime-400 font-semibold text-xs">
+            <div class="flex items-center gap-2 text-spider-400 font-semibold text-xs">
               <i data-lucide="bug" class="w-4 h-4 shrink-0"></i>
               <span class="truncate">Debug code</span>
             </div>
@@ -336,7 +362,7 @@
           </button>
 
           <button data-quick-action="plan" type="button" class="shortcut-tile group">
-            <div class="flex items-center gap-2 text-cyan-400 font-semibold text-xs">
+            <div class="flex items-center gap-2 text-spider-400 font-semibold text-xs">
               <i data-lucide="calendar" class="w-4 h-4 shrink-0"></i>
               <span class="truncate">Plan my day</span>
             </div>
@@ -567,9 +593,14 @@
           <i data-lucide="settings" class="w-4 h-4 text-spider-400"></i>
           <span>Account & Memory Settings</span>
         </h3>
-        <button id="close-account-settings-btn" type="button" aria-label="Close Settings" class="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
+        <div class="flex items-center gap-1">
+          <button id="settings-appearance-btn" type="button" aria-label="Appearance settings" title="Appearance & Themes" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-spider-400 hover:bg-white/5 rounded-lg transition-colors">
+            <i data-lucide="palette" class="w-4 h-4"></i>
+          </button>
+          <button id="close-account-settings-btn" type="button" aria-label="Close Settings" class="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-white rounded-lg hover:bg-white/5 transition-colors">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
       </div>
 
       <!-- Tab Navigation -->
@@ -1215,10 +1246,206 @@
         </button>
       </div>
       <div id="voice-picker-list" class="space-y-2"></div>
+      <button id="voice-customize-look-btn" type="button" class="w-full min-h-[44px] mt-2 flex items-center justify-center gap-2 rounded-xl border border-spider-500/25 bg-spider-500/10 text-spider-400 text-xs font-semibold hover:bg-spider-500/20 transition-colors">
+        <i data-lucide="palette" class="w-4 h-4"></i>
+        <span>Customize Avatar & Theme</span>
+      </button>
     </div>
   </div>
 
-  <!-- App Logic & PWA Registration -->
+  <!-- =========================================================================
+       Appearance & Customization Screen (32 Themes, Accents, Plain Mode, Avatars)
+       ========================================================================= -->
+  <div id="appearance-modal" class="hidden fixed inset-0 z-[140] bg-black/65 backdrop-blur-sm flex items-center justify-center sm:p-4">
+    <div class="appearance-dialog w-full max-w-3xl max-h-[94dvh] flex flex-col overflow-hidden">
+      <!-- Header -->
+      <div class="px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0" style="border-color: var(--border)">
+        <h2 class="font-bold text-sm sm:text-base flex items-center gap-2">
+          <i data-lucide="palette" class="w-4 h-4 text-spider-400"></i>
+          <span>Appearance & Customization</span>
+        </h2>
+        <div class="flex items-center gap-1.5">
+          <button id="appearance-randomize-btn" type="button" class="min-h-[40px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 border" style="background: var(--surface); border-color: var(--border); color: var(--text)">
+            <i data-lucide="shuffle" class="w-3.5 h-3.5 text-spider-400"></i>
+            <span class="hidden sm:inline">Randomize</span>
+          </button>
+          <button id="appearance-reset-btn" type="button" class="min-h-[40px] px-3 rounded-xl text-xs font-semibold border" style="background: var(--surface); border-color: var(--border); color: var(--text-muted)">
+            Reset
+          </button>
+          <button id="close-appearance-btn" type="button" aria-label="Close Appearance" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl hover:bg-white/5">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Sticky Live Mini-Preview -->
+      <div class="px-4 py-2.5 border-b shrink-0" style="background: var(--bg-elevated); border-color: var(--border)">
+        <div class="appearance-mini-preview space-y-2">
+          <div class="flex justify-end">
+            <div class="msg-user-card text-xs max-w-[80%]">Hey! Can you show me a quick Python tip?</div>
+          </div>
+          <div class="flex justify-start">
+            <div class="msg-ai-card text-xs max-w-[88%] flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--accent)"></span>
+              <span>Use <code class="px-1 rounded text-[11px]" style="background: var(--accent-soft); color: var(--accent-text)">enumerate()</code> for clean loops!</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-6">
+        <!-- 1. Mode & Plain Mode -->
+        <section class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted)">Mode</h3>
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none min-h-[44px] px-3 rounded-xl border" style="background: var(--surface); border-color: var(--border)">
+              <input id="appearance-plain-toggle" type="checkbox" class="w-4 h-4 accent-[var(--accent)]">
+              <span class="text-xs font-semibold">Plain / Minimal mode</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" class="seg-btn" data-pref-key="mode" data-pref-val="dark">Dark</button>
+            <button type="button" class="seg-btn" data-pref-key="mode" data-pref-val="light">Light</button>
+            <button type="button" class="seg-btn" data-pref-key="mode" data-pref-val="system">System</button>
+          </div>
+        </section>
+
+        <!-- 2. Accent Color (16 swatches + Custom hex) -->
+        <section class="space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted)">Accent Color</h3>
+          <div id="appearance-accent-swatches" class="flex flex-wrap gap-2"></div>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold">
+              <span>Custom:</span>
+              <input id="appearance-custom-accent-picker" type="color" value="#22c55e" class="w-11 h-11 rounded-xl border cursor-pointer bg-transparent p-0.5" style="border-color: var(--border)">
+            </label>
+            <input id="appearance-custom-accent-hex" type="text" maxlength="7" placeholder="#22c55e" class="min-h-[44px] w-28 px-3 rounded-xl border text-base sm:text-xs font-mono focus:outline-none" style="background: var(--surface); border-color: var(--border); color: var(--text)">
+          </div>
+        </section>
+
+        <!-- 3. 32 Themes with Filter Tabs & Search -->
+        <section class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted)">Themes (32)</h3>
+            <input id="appearance-theme-search" type="text" placeholder="Search themes..." class="min-h-[40px] w-full sm:w-48 px-3 rounded-xl border text-base sm:text-xs focus:outline-none" style="background: var(--surface); border-color: var(--border); color: var(--text)">
+          </div>
+          <div id="appearance-filter-tabs" class="chips-scroll-row gap-1.5" role="tablist">
+            <button type="button" role="tab" class="appearance-filter-tab is-active" data-filter="all">All</button>
+            <button type="button" role="tab" class="appearance-filter-tab" data-filter="dark">Dark</button>
+            <button type="button" role="tab" class="appearance-filter-tab" data-filter="light">Light</button>
+            <button type="button" role="tab" class="appearance-filter-tab" data-filter="colorful">Colorful</button>
+            <button type="button" role="tab" class="appearance-filter-tab" data-filter="minimal">Minimal</button>
+          </div>
+          <div id="appearance-theme-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
+        </section>
+
+        <!-- 4. Background Style -->
+        <section class="space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted)">Background</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <button type="button" class="seg-btn" data-pref-key="backgroundStyle" data-pref-val="none">None</button>
+            <button type="button" class="seg-btn" data-pref-key="backgroundStyle" data-pref-val="gradient">Gradient</button>
+            <button type="button" class="seg-btn" data-pref-key="backgroundStyle" data-pref-val="pattern">Pattern</button>
+            <button type="button" class="seg-btn" data-pref-key="backgroundStyle" data-pref-val="spider">Spider</button>
+            <button type="button" class="seg-btn" data-pref-key="backgroundStyle" data-pref-val="particles">Particles</button>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-xs whitespace-nowrap" style="color: var(--text-muted)">Intensity</span>
+            <input id="appearance-bg-intensity" type="range" min="0" max="100" value="45" class="flex-1 accent-[var(--accent)] min-h-[44px]">
+            <span id="appearance-bg-intensity-val" class="text-xs font-mono w-10 text-right">45%</span>
+          </div>
+        </section>
+
+        <!-- 5. Text & Layout -->
+        <section class="space-y-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted)">Text & Layout</h3>
+          <div class="space-y-1.5">
+            <div class="text-xs" style="color: var(--text-muted)">Font Size</div>
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" class="seg-btn" data-pref-key="fontSize" data-pref-val="sm">Small</button>
+              <button type="button" class="seg-btn" data-pref-key="fontSize" data-pref-val="md">Medium</button>
+              <button type="button" class="seg-btn" data-pref-key="fontSize" data-pref-val="lg">Large</button>
+              <button type="button" class="seg-btn" data-pref-key="fontSize" data-pref-val="xl">XL</button>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs" style="color: var(--text-muted)">Density</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" class="seg-btn" data-pref-key="density" data-pref-val="compact">Compact</button>
+              <button type="button" class="seg-btn" data-pref-key="density" data-pref-val="comfortable">Comfortable</button>
+              <button type="button" class="seg-btn" data-pref-key="density" data-pref-val="spacious">Spacious</button>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs" style="color: var(--text-muted)">Corner Roundness</div>
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" class="seg-btn" data-pref-key="radius" data-pref-val="sharp">Sharp</button>
+              <button type="button" class="seg-btn" data-pref-key="radius" data-pref-val="medium">Medium</button>
+              <button type="button" class="seg-btn" data-pref-key="radius" data-pref-val="round">Round</button>
+              <button type="button" class="seg-btn" data-pref-key="radius" data-pref-val="pill">Pill</button>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs" style="color: var(--text-muted)">Message Style</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" class="seg-btn" data-pref-key="bubbleStyle" data-pref-val="bubbles">Bubbles</button>
+              <button type="button" class="seg-btn" data-pref-key="bubbleStyle" data-pref-val="flat">Flat</button>
+              <button type="button" class="seg-btn" data-pref-key="bubbleStyle" data-pref-val="outlined">Outlined</button>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs" style="color: var(--text-muted)">Font Family (Tamil & Hindi included)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <button type="button" class="seg-btn" data-pref-key="fontFamily" data-pref-val="system">System</button>
+              <button type="button" class="seg-btn" data-pref-key="fontFamily" data-pref-val="sans">Sans</button>
+              <button type="button" class="seg-btn" data-pref-key="fontFamily" data-pref-val="serif">Serif</button>
+              <button type="button" class="seg-btn" data-pref-key="fontFamily" data-pref-val="rounded">Rounded</button>
+              <button type="button" class="seg-btn" data-pref-key="fontFamily" data-pref-val="mono">Mono</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. Voice Assistant Look -->
+        <section class="space-y-3 pb-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted)">Voice Assistant Look</h3>
+            <div id="appearance-voice-live-preview" class="w-12 h-12 flex items-center justify-center"></div>
+          </div>
+          <div id="appearance-voice-avatars" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+
+          <div class="space-y-1.5 pt-2">
+            <div class="text-xs" style="color: var(--text-muted)">Voice Screen Background</div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <button type="button" class="seg-btn" data-pref-key="voiceBg" data-pref-val="theme">Theme</button>
+              <button type="button" class="seg-btn" data-pref-key="voiceBg" data-pref-val="gradient">Gradient</button>
+              <button type="button" class="seg-btn" data-pref-key="voiceBg" data-pref-val="solid">Solid</button>
+              <button type="button" class="seg-btn" data-pref-key="voiceBg" data-pref-val="particles">Particles</button>
+              <button type="button" class="seg-btn" data-pref-key="voiceBg" data-pref-val="blur">Blur</button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5 pt-1">
+            <div class="text-xs" style="color: var(--text-muted)">Voice Accent Color</div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" class="seg-btn" data-pref-key="voiceAccentMode" data-pref-val="follow">Follow app</button>
+              <button type="button" class="seg-btn" data-pref-key="voiceAccentMode" data-pref-val="per-voice">Per voice</button>
+              <button type="button" class="seg-btn" data-pref-key="voiceAccentMode" data-pref-val="custom">Custom</button>
+            </div>
+            <div id="appearance-voice-custom-accent-wrap" class="hidden pt-1 flex items-center gap-2">
+              <input id="appearance-voice-custom-accent-picker" type="color" value="#22c55e" class="w-11 h-11 rounded-xl border cursor-pointer bg-transparent p-0.5" style="border-color: var(--border)">
+              <span class="text-xs" style="color: var(--text-muted)">Custom voice avatar & glow color</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Logic & Theme Engine -->
+  <script src="/static/js/themes.js"></script>
+  <script src="/static/js/voice-avatars.js"></script>
+  <script src="/static/js/appearance-ui.js"></script>
   <script src="/static/js/app.js"></script>
   <script src="/static/js/voice.js"></script>
 </body>
