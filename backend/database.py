@@ -81,6 +81,7 @@ class User(Base):
     files = relationship("UserFile", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     voice_settings = relationship("UserVoiceSetting", back_populates="user", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
     voice_usage_logs = relationship("VoiceUsageLog", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
+    appearance_settings = relationship("UserAppearanceSetting", back_populates="user", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
 
 
 class EmailCode(Base):
@@ -203,6 +204,16 @@ class VoiceUsageLog(Base):
     ended_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = relationship("User", back_populates="voice_usage_logs")
+
+
+class UserAppearanceSetting(Base):
+    __tablename__ = "user_appearance_settings"
+
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    settings_json = Column(Text, default="{}", nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="appearance_settings")
 
 
 # ------------------------------------------------------------------------------
@@ -918,3 +929,55 @@ def get_user_voice_usage_today_seconds(user_id: str) -> int:
             .scalar()
         )
         return int(total or 0)
+
+
+# ------------------------------------------------------------------------------
+# Appearance Settings Repository (Per-User, Server-Session Keyed)
+# ------------------------------------------------------------------------------
+
+def get_user_appearance_settings(user_id: str) -> Dict[str, Any]:
+    with SessionLocal() as db:
+        s = db.query(UserAppearanceSetting).filter(UserAppearanceSetting.user_id == user_id).first()
+        if not s:
+            return {"exists": False, "settings": {}}
+        try:
+            data = json.loads(s.settings_json or "{}")
+            if not isinstance(data, dict):
+                data = {}
+        except Exception:
+            data = {}
+        return {
+            "exists": True,
+            "settings": data,
+            "updated_at": s.updated_at.isoformat() if s.updated_at else "",
+        }
+
+
+def save_user_appearance_settings(user_id: str, settings_dict: Dict[str, Any]) -> Dict[str, Any]:
+    now = utcnow()
+    payload = json.dumps(settings_dict or {})
+    with SessionLocal() as db:
+        s = db.query(UserAppearanceSetting).filter(UserAppearanceSetting.user_id == user_id).first()
+        if not s:
+            s = UserAppearanceSetting(
+                user_id=user_id,
+                settings_json=payload,
+                updated_at=now,
+            )
+            db.add(s)
+        else:
+            s.settings_json = payload
+            s.updated_at = now
+        db.commit()
+        return {
+            "exists": True,
+            "settings": settings_dict or {},
+            "updated_at": now.isoformat(),
+        }
+
+
+def delete_user_appearance_settings(user_id: str) -> bool:
+    with SessionLocal() as db:
+        rows = db.query(UserAppearanceSetting).filter(UserAppearanceSetting.user_id == user_id).delete()
+        db.commit()
+        return rows > 0

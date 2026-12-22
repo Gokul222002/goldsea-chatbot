@@ -1082,7 +1082,7 @@
       }
 
       card.innerHTML = `
-        <div class="max-w-[92%] md:max-w-xl min-w-0 rounded-2xl rounded-tr-sm bg-gradient-to-r from-emerald-600/20 to-spider-500/20 border border-spider-500/30 p-3.5 text-base md:text-sm text-slate-100 shadow-sm leading-relaxed">
+        <div class="msg-user-card max-w-[92%] md:max-w-xl min-w-0 rounded-2xl rounded-tr-sm text-base md:text-sm shadow-sm leading-relaxed">
           ${attachmentsHtml}
           ${msg.content ? `<div class="whitespace-pre-wrap msg-user-text">${escapeHtml(msg.content)}</div>` : ''}
         </div>
@@ -1094,7 +1094,7 @@
       const actionsBarHtml = buildActionsBarHtml(msg.id);
 
       card.innerHTML = `
-        <div class="max-w-[92%] md:max-w-2xl min-w-0 rounded-2xl rounded-tl-sm bg-dark-900 border border-spider-500/15 p-3.5 md:p-4 shadow-md w-full">
+        <div class="msg-ai-card max-w-[92%] md:max-w-2xl min-w-0 rounded-2xl rounded-tl-sm shadow-md w-full">
           <div class="flex items-center gap-2 mb-2.5 pb-2 border-b border-spider-500/10">
             <img src="/static/images/spider-avatar.png" alt="Spider Avatar" class="w-5 h-5 rounded-full spider-avatar object-cover">
             <span class="text-xs font-semibold text-spider-400">GoldSea AI</span>
@@ -1238,7 +1238,7 @@
     assistantCard.id = `msg-${assistantMsgId}`;
     assistantCard.className = 'flex flex-col items-start space-y-1.5 w-full min-w-0';
     assistantCard.innerHTML = `
-      <div class="max-w-[92%] md:max-w-2xl min-w-0 rounded-2xl rounded-tl-sm bg-dark-900 border border-spider-500/15 p-3.5 md:p-4 shadow-md w-full">
+      <div class="msg-ai-card max-w-[92%] md:max-w-2xl min-w-0 rounded-2xl rounded-tl-sm shadow-md w-full">
         <div class="flex items-center gap-2 mb-2.5 pb-2 border-b border-spider-500/10">
           <img src="/static/images/spider-avatar.png" alt="GoldSea AI" class="w-5 h-5 rounded-full spider-avatar object-cover">
           <span class="text-xs font-semibold text-spider-400">GoldSea AI</span>
@@ -1704,6 +1704,13 @@
         guestSignInBtn.classList.remove('hidden');
       } else {
         guestSignInBtn.classList.add('hidden');
+      }
+    }
+    if (window.GoldSeaThemes) {
+      if (isGuest) {
+        window.GoldSeaThemes.setAuthenticated(false);
+      } else {
+        window.GoldSeaThemes.syncWithAccount(true);
       }
     }
   }
@@ -2546,6 +2553,7 @@
           await authFetch('/api/auth/logout', { method: 'POST' });
         } catch (_) {}
         currentUser = null;
+        if (window.GoldSeaThemes) window.GoldSeaThemes.setAuthenticated(false);
         conversations = [];
         currentConversationId = null;
         localStorage.removeItem('goldsea_active_conv');

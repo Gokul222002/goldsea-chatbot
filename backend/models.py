@@ -118,3 +118,27 @@ class VoiceSessionRequest(BaseModel):
     language: Optional[str] = None
     user_timezone: Optional[str] = None
 
+
+# ------------------------------------------------------------------------------
+# Appearance & Theme Customization Request Model
+# ------------------------------------------------------------------------------
+
+class AppearanceSettingsUpdateRequest(BaseModel):
+    theme: Optional[str] = Field(default=None, max_length=60)
+    mode: Optional[str] = Field(default=None, max_length=20)
+    accent: Optional[str] = Field(default=None, max_length=40)
+    customAccent: Optional[str] = Field(default=None, max_length=20)
+    plainMode: Optional[bool] = None
+    backgroundStyle: Optional[str] = Field(default=None, max_length=30)
+    backgroundIntensity: Optional[int] = Field(default=None, ge=0, le=100)
+    fontSize: Optional[str] = Field(default=None, max_length=20)
+    density: Optional[str] = Field(default=None, max_length=20)
+    radius: Optional[str] = Field(default=None, max_length=20)
+    bubbleStyle: Optional[str] = Field(default=None, max_length=20)
+    fontFamily: Optional[str] = Field(default=None, max_length=30)
+    voiceAvatar: Optional[str] = Field(default=None, max_length=30)
+    voiceBg: Optional[str] = Field(default=None, max_length=30)
+    voiceAccentMode: Optional[str] = Field(default=None, max_length=20)
+    voiceCustomAccent: Optional[str] = Field(default=None, max_length=20)
+    voiceAvatarManual: Optional[bool] = None
+

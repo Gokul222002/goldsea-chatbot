@@ -114,16 +114,31 @@
   }
 
   function applyVoiceAccent(voiceId) {
-    const accent = VOICE_ACCENTS[voiceId] || '#22c55e';
     const overlay = qs('voice-mode-overlay');
+    const prefs = window.GoldSeaThemes ? window.GoldSeaThemes.getPrefs() : {};
+    let accent = window.GoldSeaThemes ? window.GoldSeaThemes.getAccentHex() : '#22c55e';
+    if (prefs.voiceAccentMode === 'per-voice') {
+      accent = VOICE_ACCENTS[voiceId] || accent;
+    } else if (prefs.voiceAccentMode === 'custom' && /^#[0-9a-fA-F]{6}$/.test(prefs.voiceCustomAccent || '')) {
+      accent = prefs.voiceCustomAccent;
+    }
     if (overlay) {
       overlay.style.setProperty('--voice-accent', accent);
       overlay.style.setProperty('--voice-accent-soft', hexToRgba(accent, 0.26));
+      overlay.dataset.voiceBg = prefs.plainMode ? 'solid' : (prefs.voiceBg || 'theme');
     }
     const mini = qs('voice-mini-bar');
     if (mini) {
       mini.style.borderColor = hexToRgba(accent, 0.55);
     }
+  }
+
+  function renderActiveAvatar() {
+    const wrap = qs('voice-mascot-wrap');
+    if (!wrap || !window.GoldSeaVoiceAvatars) return;
+    const prefs = window.GoldSeaThemes ? window.GoldSeaThemes.getPrefs() : {};
+    const avatarId = prefs.voiceAvatar || 'spider';
+    window.GoldSeaVoiceAvatars.render(avatarId, wrap);
   }
 
   function triggerMascotEmotion(text) {
@@ -690,6 +705,16 @@
           mouth.style.transform = 'scale(1, 1)';
         }
       }
+      // Also animate Waveform avatar bars if active
+      const avBars = document.querySelectorAll('.av-wave-bar');
+      if (avBars.length) {
+        const now = Date.now();
+        avBars.forEach((bar, i) => {
+          const wave = Math.sin(now * 0.009 + i * 0.85) * 0.35 + 0.65;
+          const sy = currentState === 'muted' ? 0.25 : (0.35 + activeEnergy * 2.1 * wave);
+          bar.style.transform = `scaleY(${sy.toFixed(2)})`;
+        });
+      }
 
       levelRafId = requestAnimationFrame(tick);
     }
@@ -848,6 +873,8 @@
     document.body.classList.add('overflow-hidden');
 
     showErrorBanner('');
+    renderActiveAvatar();
+    applyVoiceAccent(selectedVoiceId);
     setStatus('connecting');
     updateMuteUI();
     updateCaptionsUI();
@@ -997,6 +1024,7 @@
     const overlay = qs('voice-mode-overlay');
     if (!overlay) return;
     overlay.classList.remove('hidden');
+    renderActiveAvatar();
     applyVoiceAccent(selectedVoiceId);
     if (!remainingSeconds) remainingSeconds = 1800;
     showErrorBanner('');
@@ -1115,6 +1143,13 @@
         audioCtx.resume().catch(() => {});
       }
     });
+
+    // Live-update avatar, background, and accent on theme changes WITHOUT interrupting voice calls!
+    window.addEventListener('goldsea:appearance-changed', () => {
+      applyVoiceAccent(selectedVoiceId);
+      renderActiveAvatar();
+    });
+    renderActiveAvatar();
   }
 
   window.GoldSeaVoice = {
