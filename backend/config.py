@@ -91,6 +91,58 @@ OPENROUTER_MODEL = os.environ.get("OPENROUTER_MODEL", "google/gemini-3.1-flash-l
 # Default fallback timezone when a client does not send its IANA timezone
 DEFAULT_TIMEZONE = os.environ.get("DEFAULT_TIMEZONE", "UTC").strip() or "UTC"
 
+# Realtime Voice (Gemini Live API) Configuration & Cost Controls
+GEMINI_LIVE_MODEL = os.environ.get("GEMINI_LIVE_MODEL", "gemini-3.1-flash-live-preview").strip()
+VOICE_MINUTES_PER_DAY = int(os.environ.get("VOICE_MINUTES_PER_DAY", "30").strip() or 30)
+VOICE_MAX_SESSION_SECONDS = int(os.environ.get("VOICE_MAX_SESSION_SECONDS", "600").strip() or 600)
+VOICE_IDLE_TIMEOUT_SECONDS = int(os.environ.get("VOICE_IDLE_TIMEOUT_SECONDS", "60").strip() or 60)
+VOICE_TICKET_TTL_SECONDS = int(os.environ.get("VOICE_TICKET_TTL_SECONDS", "60").strip() or 60)
+
+VOICE_CATALOG = [
+    {
+        "id": "Kore",
+        "name": "Maya",
+        "gender": "female",
+        "tone": "Warm",
+        "description": "Warm, clear, and naturally expressive",
+    },
+    {
+        "id": "Aoede",
+        "name": "Aria",
+        "gender": "female",
+        "tone": "Calm",
+        "description": "Calm, soothing, and relaxed delivery",
+    },
+    {
+        "id": "Leda",
+        "name": "Nila",
+        "gender": "female",
+        "tone": "Energetic",
+        "description": "Bright, cheerful, and friendly tone",
+    },
+    {
+        "id": "Orus",
+        "name": "Arjun",
+        "gender": "male",
+        "tone": "Deep",
+        "description": "Deep, steady, and reassuring voice",
+    },
+    {
+        "id": "Puck",
+        "name": "Rohan",
+        "gender": "male",
+        "tone": "Friendly",
+        "description": "Upbeat, warm, and conversational",
+    },
+]
+
+VOICE_LANGUAGES = [
+    {"id": "auto", "label": "Auto-detect", "native": "Auto"},
+    {"id": "en", "label": "English", "native": "English"},
+    {"id": "ta", "label": "Tamil", "native": "தமிழ்"},
+    {"id": "hi", "label": "Hindi", "native": "हिन्दी"},
+]
+
 APP_NAME = "GoldSea AI Chatbot"
 APP_VERSION = "2.1.0"
 

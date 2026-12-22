@@ -100,3 +100,21 @@ class UpdateConversationRequest(BaseModel):
 class SearchRequest(BaseModel):
     query: str
     max_results: int = 5
+
+
+# ------------------------------------------------------------------------------
+# Realtime Voice Request Models
+# ------------------------------------------------------------------------------
+
+class VoiceSettingsUpdateRequest(BaseModel):
+    voice_id: Optional[str] = None
+    language: Optional[str] = None
+    captions_enabled: Optional[bool] = None
+
+
+class VoiceSessionRequest(BaseModel):
+    conversation_id: Optional[str] = None
+    voice_id: Optional[str] = None
+    language: Optional[str] = None
+    user_timezone: Optional[str] = None
+

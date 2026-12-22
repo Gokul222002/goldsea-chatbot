@@ -52,6 +52,11 @@
   <!-- Highlight.js for Syntax Highlighting -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+  <!-- Multilingual fonts for crisp Tamil & Hindi live voice captions -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;500;600&display=swap" rel="stylesheet">
   
   <!-- Custom Styles with Spider Texture -->
   <link rel="stylesheet" href="/static/css/app.css">
@@ -315,6 +320,11 @@
           <button id="voice-input-btn" type="button" title="Voice Input (Speech-to-Text)" class="relative min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center shrink-0 p-2 text-slate-400 hover:text-spider-400 rounded-xl hover:bg-white/5 transition-all">
             <i data-lucide="mic" class="w-5 h-5"></i>
             <span id="mic-status-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-spider-400 animate-ping"></span>
+          </button>
+
+          <!-- Live Realtime Voice Call Button -->
+          <button id="live-voice-btn" type="button" title="Live Voice Chat" aria-label="Open Live Voice Chat" class="relative min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center shrink-0 p-2 text-spider-400 hover:text-spider-300 bg-spider-500/10 hover:bg-spider-500/20 border border-spider-500/25 rounded-xl transition-all">
+            <i data-lucide="audio-lines" class="w-5 h-5"></i>
           </button>
 
           <!-- Auto-expanding Textarea -->
@@ -915,7 +925,113 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
+  <!-- =========================================================================
+       Realtime Live Voice Mode Full-Screen Overlay
+       ========================================================================= -->
+  <div id="voice-mode-overlay" data-voice-state="idle" class="hidden fixed inset-0 z-[120] bg-[#040906]/98 backdrop-blur-xl flex flex-col justify-between p-4 sm:p-6 overflow-hidden select-none">
+    <!-- Top Header -->
+    <div class="flex items-center justify-between gap-2 max-w-3xl w-full mx-auto">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img src="/static/images/spider-avatar.png" alt="GoldSea AI" class="w-8 h-8 rounded-xl spider-avatar object-cover shrink-0">
+        <div class="min-w-0">
+          <div class="text-sm font-bold text-white flex items-center gap-1.5">
+            <span>GoldSea Live</span>
+            <span class="w-2 h-2 rounded-full bg-spider-400 animate-pulse"></span>
+          </div>
+          <div class="text-[11px] text-slate-400 flex items-center gap-2 truncate">
+            <span id="voice-active-name">Maya · Warm</span>
+            <span>•</span>
+            <span id="voice-remaining-label">30 min left today</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="voice-settings-btn" type="button" aria-label="Voice and language settings" title="Voice & Language" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 border border-spider-500/20 text-slate-200 transition-all">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+        </button>
+        <button id="voice-close-btn" type="button" aria-label="Close voice mode" title="Close" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition-all">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Error / Warning Banner -->
+    <div id="voice-error-banner" class="hidden max-w-md w-full mx-auto mt-2 p-3 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-200 text-xs text-center"></div>
+
+    <!-- Center Orb & Live Waveform -->
+    <div class="flex-1 flex flex-col items-center justify-center gap-6 my-4 min-h-0 relative">
+      <div class="relative flex items-center justify-center w-52 h-52 sm:w-64 sm:h-64">
+        <div id="voice-orb-ring-outer" class="voice-orb-ring absolute inset-0 rounded-full border border-spider-400/30 bg-spider-500/5 transition-transform duration-75"></div>
+        <div id="voice-orb" class="voice-orb voice-state-idle relative w-36 h-36 sm:w-44 sm:h-44 rounded-full flex items-center justify-center shadow-2xl transition-transform duration-75">
+          <div class="flex items-center justify-center gap-1.5 h-12">
+            <span class="voice-wave-bar"></span>
+            <span class="voice-wave-bar"></span>
+            <span class="voice-wave-bar"></span>
+            <span class="voice-wave-bar"></span>
+            <span class="voice-wave-bar"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="text-center space-y-1">
+        <p id="voice-state-label" class="text-base sm:text-lg font-semibold text-spider-300 tracking-wide">Connecting...</p>
+        <p class="text-[11px] text-slate-400">Speak naturally in English, தமிழ், or हिन्दी — interrupt anytime</p>
+      </div>
+
+      <!-- Live Captions -->
+      <div id="voice-captions-container" class="voice-captions max-w-lg w-full px-3 space-y-2 text-center max-h-36 overflow-y-auto">
+        <p id="voice-caption-user" class="hidden text-xs sm:text-sm text-slate-300 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2"></p>
+        <p id="voice-caption-ai" class="hidden text-xs sm:text-sm text-spider-200 bg-spider-500/10 border border-spider-500/20 rounded-xl px-3.5 py-2"></p>
+      </div>
+
+      <!-- Voice & Language Picker Drawer -->
+      <div id="voice-settings-panel" class="hidden fixed inset-x-4 bottom-24 sm:inset-auto sm:right-6 sm:top-20 max-w-sm w-auto sm:w-full mx-auto bg-[#0a140e]/95 backdrop-blur-xl border border-spider-500/30 rounded-2xl shadow-2xl p-4 space-y-3.5 max-h-[72vh] overflow-y-auto z-30">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="audio-lines" class="w-4 h-4 text-spider-400"></i>
+            Voice & Language
+          </h3>
+          <button id="voice-settings-close-btn" type="button" class="min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-400 hover:text-white rounded-lg">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="voice-language-select" class="block text-[11px] font-medium text-slate-300">Language</label>
+          <select id="voice-language-select" class="w-full min-h-[44px] bg-dark-850 border border-spider-500/25 focus:border-spider-400 rounded-xl px-3 text-base sm:text-xs text-slate-100 focus:outline-none">
+            <option value="auto">Auto (Auto-detect)</option>
+            <option value="en">English</option>
+            <option value="ta">தமிழ் (Tamil)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+          </select>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-[11px] font-medium text-slate-300">Choose Voice (3 Female · 2 Male)</div>
+          <div id="voice-picker-list" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls (44px+ touch targets) -->
+    <div class="max-w-md w-full mx-auto flex items-center justify-center gap-4 pb-2 safe-bottom-dock">
+      <button id="voice-captions-toggle-btn" type="button" aria-pressed="true" title="Toggle live captions" aria-label="Toggle live captions" class="min-w-[56px] min-h-[56px] flex items-center justify-center rounded-full border border-spider-500/40 bg-spider-500/15 text-spider-400 hover:bg-spider-500/25 transition-all active:scale-95">
+        <i data-lucide="subtitles" class="w-6 h-6"></i>
+      </button>
+
+      <button id="voice-mute-btn" type="button" aria-pressed="false" title="Mute microphone" aria-label="Mute microphone" class="min-w-[60px] min-h-[60px] flex items-center justify-center rounded-full border border-spider-500/30 bg-dark-850 text-slate-100 hover:bg-dark-800 transition-all active:scale-95">
+        <i data-lucide="mic" class="w-6 h-6"></i>
+      </button>
+
+      <button id="voice-end-btn" type="button" title="End voice call" aria-label="End voice call" class="min-w-[60px] min-h-[60px] flex items-center justify-center rounded-full bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-600/30 transition-all active:scale-95">
+        <i data-lucide="phone-off" class="w-6 h-6"></i>
+      </button>
+    </div>
+  </div>
+
   <!-- App Logic & PWA Registration -->
   <script src="/static/js/app.js"></script>
+  <script src="/static/js/voice.js"></script>
 </body>
 </html>

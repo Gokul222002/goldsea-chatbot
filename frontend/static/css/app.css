@@ -304,3 +304,64 @@ code, pre {
   min-height: 44px;
   min-width: 44px;
 }
+
+
+/* ==========================================================================
+   Realtime Live Voice Mode Orb, Waveform & Multilingual Captions
+   ========================================================================== */
+
+.voice-orb {
+  background: radial-gradient(circle at 35% 30%, #86efac 0%, #22c55e 40%, #14532d 85%, #052e16 100%);
+  box-shadow:
+    0 0 40px rgba(34, 197, 94, 0.35),
+    0 0 90px rgba(22, 163, 74, 0.2),
+    inset 0 0 24px rgba(255, 255, 255, 0.18);
+  will-change: transform;
+}
+
+.voice-orb.voice-state-speaking {
+  background: radial-gradient(circle at 35% 30%, #bbf7d0 0%, #4ade80 38%, #16a34a 80%, #052e16 100%);
+  box-shadow:
+    0 0 55px rgba(74, 222, 128, 0.55),
+    0 0 110px rgba(34, 197, 94, 0.3),
+    inset 0 0 30px rgba(255, 255, 255, 0.28);
+}
+
+.voice-orb.voice-state-thinking {
+  background: radial-gradient(circle at 35% 30%, #fde68a 0%, #22c55e 55%, #064e3b 95%);
+  animation: voice-breathe 1.4s ease-in-out infinite;
+}
+
+.voice-orb.voice-state-connecting,
+.voice-orb.voice-state-reconnecting {
+  animation: voice-breathe 1.8s ease-in-out infinite;
+}
+
+.voice-orb.voice-state-muted {
+  background: radial-gradient(circle at 35% 30%, #64748b 0%, #334155 60%, #0f172a 100%);
+  box-shadow: 0 0 30px rgba(100, 116, 139, 0.25);
+}
+
+.voice-orb.voice-state-error {
+  background: radial-gradient(circle at 35% 30%, #fca5a5 0%, #dc2626 55%, #450a0a 100%);
+  box-shadow: 0 0 40px rgba(220, 38, 38, 0.35);
+}
+
+@keyframes voice-breathe {
+  0%, 100% { filter: brightness(0.95); }
+  50% { filter: brightness(1.18); }
+}
+
+.voice-wave-bar {
+  display: inline-block;
+  width: 6px;
+  height: 16px;
+  border-radius: 9999px;
+  background: rgba(6, 13, 9, 0.72);
+  transition: height 65ms ease-out;
+}
+
+.voice-captions {
+  font-family: 'Noto Sans Tamil', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  line-height: 1.55;
+}

@@ -1,8 +1,10 @@
-const CACHE_NAME = 'goldsea-auth-v4';
+const CACHE_NAME = 'goldsea-auth-v5';
 const PRECACHE_ASSETS = [
   '/',
   '/static/css/app.css',
   '/static/js/app.js',
+  '/static/js/voice.js',
+  '/static/js/voice-worklet.js',
   '/manifest.json'
 ];
 
