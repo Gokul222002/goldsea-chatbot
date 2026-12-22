@@ -434,6 +434,12 @@ async def logout_all_devices(request: Request, response: Response, current_user:
 async def guest_login(request: Request, response: Response):
     """Allows new visitors to instantly start chatting as a guest without prior signup."""
     client_ip = get_client_ip(request)
+    allowed, retry_after = check_rate_limit(f"guest:{client_ip}", max_requests=10, window_seconds=3600)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many guest sessions created from this network. Please try again in {retry_after // 60 + 1} minutes."
+        )
     guest_id = uuid.uuid4().hex[:10]
     guest_email = f"guest_{guest_id}@guest.goldsea.local"
     pwd_hash = hash_password(secrets.token_hex(16))

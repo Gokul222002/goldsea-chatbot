@@ -106,7 +106,9 @@ async def chat_endpoint(
         user_id=current_user.id,
         user_name=current_user.name,
         enable_search=request.enable_search,
-        attachments=attachments
+        attachments=attachments,
+        user_timezone=request.user_timezone,
+        exclude_message_id=user_msg_id,
     )
 
     # Save assistant message
@@ -165,7 +167,9 @@ async def chat_stream_endpoint(
             user_id=current_user.id,
             user_name=current_user.name,
             enable_search=request.enable_search,
-            attachments=attachments
+            attachments=attachments,
+            user_timezone=request.user_timezone,
+            exclude_message_id=user_msg_id,
         ),
         media_type="text/event-stream",
         headers={
@@ -203,7 +207,9 @@ async def quick_action_endpoint(
         query=full_prompt,
         conversation_id=conv_id,
         user_id=current_user.id,
-        user_name=current_user.name
+        user_name=current_user.name,
+        user_timezone=request.user_timezone,
+        exclude_message_id=user_msg_id,
     )
     
     asst_msg_id = f"msg_{uuid.uuid4().hex[:10]}"
@@ -269,7 +275,8 @@ async def per_reply_action_endpoint(
         conversation_id=conv_id,
         user_id=current_user.id,
         user_name=current_user.name,
-        custom_instruction=custom_instruction
+        custom_instruction=custom_instruction,
+        user_timezone=request.user_timezone,
     )
     
     asst_msg_id = f"msg_{uuid.uuid4().hex[:10]}"

@@ -977,7 +977,8 @@
           message: rawText,
           conversation_id: currentConversationId,
           enable_search: true,
-          attachments: currentAttachments
+          attachments: currentAttachments,
+          user_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
         }),
         signal: currentAbortController.signal
       });
@@ -1158,7 +1159,8 @@
         body: JSON.stringify({
           action: action,
           message_id: msgId,
-          conversation_id: currentConversationId
+          conversation_id: currentConversationId,
+          user_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
         })
       });
 
@@ -1581,12 +1583,16 @@
 
     // Guest Mode: Continue without login
     async function handleGuestLogin() {
+      const guestBtns = [
+        document.getElementById('guest-continue-btn'),
+        document.getElementById('guest-continue-btn-signup')
+      ].filter(Boolean);
+      const originalHtml = guestBtns.map(b => b.innerHTML);
       try {
-        const guestBtn = document.getElementById('guest-continue-btn');
-        if (guestBtn) {
-          guestBtn.disabled = true;
-          guestBtn.innerHTML = '<span class="text-xs">Entering as Guest...</span>';
-        }
+        guestBtns.forEach(b => {
+          b.disabled = true;
+          b.innerHTML = '<span class="text-xs">Entering as Guest...</span>';
+        });
         const res = await fetch('/api/auth/guest-login', {
           method: 'POST',
           credentials: 'include'
@@ -1596,15 +1602,20 @@
           currentUser = data.user;
           updateUserUI(currentUser);
           hideAuthScreen();
-          await fetchConversations();
+          await loadConversations();
           if (window.lucide) lucide.createIcons();
         } else {
-          alert('Could not start guest session. Please try again or create an account.');
-          if (guestBtn) guestBtn.disabled = false;
+          const errData = await res.json().catch(() => ({}));
+          alert(errData.detail || 'Could not start guest session. Please try again or create an account.');
         }
       } catch (err) {
         console.error('Guest login error:', err);
-        hideAuthScreen();
+        alert('Network error starting guest session. Please try again.');
+      } finally {
+        guestBtns.forEach((b, i) => {
+          b.disabled = false;
+          b.innerHTML = originalHtml[i];
+        });
       }
     }
 

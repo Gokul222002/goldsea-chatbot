@@ -12,7 +12,7 @@ from backend.config import (
     OPENAI_API_KEY, OPENAI_MODEL,
     OPENROUTER_API_KEY, OPENROUTER_MODEL
 )
-from backend.prompt_engine import build_system_prompt
+from backend.prompt_engine import build_system_prompt, get_current_datetime_context
 from backend.search_tool import should_trigger_search, perform_web_search
 from backend.database import get_conversation, update_conversation, save_message, get_conversation_messages, get_all_memories
 from backend.memory_engine import extract_and_save_memories
@@ -52,6 +52,41 @@ def extract_suggestions(text: str) -> Tuple[str, List[str]]:
             
     return cleaned_text, chips
 
+def _build_gemini_candidate_models() -> List[str]:
+    """Builds a deduplicated, prioritized Gemini model fallback chain."""
+    ordered = [
+        GEMINI_MODEL,
+        "gemini-flash-lite-latest",
+        "gemini-3.1-flash-lite",
+        "gemini-3-flash-preview",
+    ]
+    seen = set()
+    result = []
+    for model in ordered:
+        m = (model or "").strip()
+        if m and m not in seen:
+            seen.add(m)
+            result.append(m)
+    return result
+
+
+def _extract_gemini_text(data: Dict[str, Any]) -> Optional[str]:
+    """Extracts assistant reply text from a Gemini response, skipping internal thought parts."""
+    candidates = data.get("candidates", [])
+    if not candidates or "content" not in candidates[0]:
+        return None
+    parts = candidates[0]["content"].get("parts", [])
+    text_parts = [
+        p["text"]
+        for p in parts
+        if isinstance(p, dict) and "text" in p and not p.get("thought")
+    ]
+    if text_parts:
+        joined = "\n".join(text_parts).strip()
+        return joined or None
+    return None
+
+
 async def call_gemini_api(
     system_prompt: str,
     history_messages: List[Dict[str, Any]],
@@ -62,10 +97,7 @@ async def call_gemini_api(
     if not GEMINI_API_KEY:
         return None, "GEMINI_API_KEY not configured"
 
-    candidate_models = [GEMINI_MODEL]
-    for alt in ["gemini-3-flash-preview", "gemini-3.1-flash-lite-preview"]:
-        if alt not in candidate_models:
-            candidate_models.append(alt)
+    candidate_models = _build_gemini_candidate_models()
 
     contents_payload = []
     # Include past history turns with their attachments for multi-turn vision memory
@@ -127,16 +159,15 @@ async def call_gemini_api(
                 resp = await client.post(url, json=body)
                 if resp.status_code == 200:
                     data = resp.json()
-                    candidates = data.get("candidates", [])
-                    if candidates and "content" in candidates[0]:
-                        parts = candidates[0]["content"].get("parts", [])
-                        if parts and "text" in parts[0]:
-                            return parts[0]["text"].strip(), None
+                    extracted = _extract_gemini_text(data)
+                    if extracted:
+                        return extracted, None
+                    last_error = f"{model}: empty response"
                 else:
                     err_msg = resp.text
                     last_error = f"{model} ({resp.status_code}): {err_msg[:120]}"
                     if resp.status_code == 429:
-                        await asyncio.sleep(1.0)
+                        await asyncio.sleep(0.6)
                         continue
             except Exception as e:
                 last_error = f"{model} connection: {str(e)}"
@@ -354,7 +385,7 @@ async def transcribe_audio(audio_bytes: bytes, mime_type: str = "audio/webm") ->
             else:
                 norm_mime = "audio/webm"
 
-            candidate_models = [GEMINI_MODEL, "gemini-3-flash-preview", "gemini-3.1-flash-lite-preview"]
+            candidate_models = _build_gemini_candidate_models()
             body = {
                 "contents": [{
                     "role": "user",
@@ -381,12 +412,9 @@ async def transcribe_audio(audio_bytes: bytes, mime_type: str = "audio/webm") ->
                     resp = await client.post(url, json=body)
                     if resp.status_code == 200:
                         data = resp.json()
-                        candidates = data.get("candidates", [])
-                        if candidates and "content" in candidates[0]:
-                            parts = candidates[0]["content"].get("parts", [])
-                            if parts and "text" in parts[0]:
-                                text = parts[0]["text"].strip()
-                                return text, None
+                        extracted = _extract_gemini_text(data)
+                        if extracted:
+                            return extracted, None
         except Exception as e:
             pass
 
@@ -427,7 +455,9 @@ async def generate_chat_response(
     user_name: Optional[str] = None,
     custom_instruction: Optional[str] = None,
     enable_search: bool = True,
-    attachments: Optional[List[Dict[str, Any]]] = None
+    attachments: Optional[List[Dict[str, Any]]] = None,
+    user_timezone: Optional[str] = None,
+    exclude_message_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Generates genuine AI response unwrapped from LLM:
@@ -478,22 +508,39 @@ async def generate_chat_response(
     else:
         llm_query = query.strip() if query and query.strip() else ("Please analyze the attached image in detail." if current_images else "")
 
-    # 4. Live search grounding (only if search enabled, not purely document-grounded)
+    # 4. Live search grounding (only if search enabled, not purely document-grounded, and not a pure clock/date question)
+    dt_ctx = get_current_datetime_context(user_timezone)
     sources = []
     search_context = ""
     if enable_search and query and not doc_blocks and should_trigger_search(query):
         try:
-            search_context, sources = await perform_web_search(query)
+            search_context, sources = await perform_web_search(
+                query,
+                current_date_str=dt_ctx["iso_date"],
+            )
         except Exception:
             pass
 
-    # 5. Retrieve full conversation history
+    # 5. Retrieve full conversation history (excluding the just-saved current turn so it isn't sent twice)
     history_messages = []
     if conversation_id:
         history_messages = get_conversation_messages(conversation_id, user_id=user_id)
+        if exclude_message_id:
+            history_messages = [m for m in history_messages if m.get("id") != exclude_message_id]
+        elif (
+            history_messages
+            and history_messages[-1].get("role") == "user"
+            and (history_messages[-1].get("content") or "").strip() == (query or "").strip()
+        ):
+            history_messages = history_messages[:-1]
 
-    # 6. Build system prompt
-    system_prompt = build_system_prompt(memories=all_memories, custom_instructions=custom_instruction, user_name=user_name)
+    # 6. Build system prompt with authoritative live date/time
+    system_prompt = build_system_prompt(
+        memories=all_memories,
+        custom_instructions=custom_instruction,
+        user_name=user_name,
+        user_timezone=user_timezone,
+    )
     if search_context:
         system_prompt += f"\n\n[Live Search Grounding Information (Verified Sources)]:\n{search_context}"
 
@@ -527,7 +574,9 @@ async def stream_chat_response(
     user_name: Optional[str] = None,
     custom_instruction: Optional[str] = None,
     enable_search: bool = True,
-    attachments: Optional[List[Dict[str, Any]]] = None
+    attachments: Optional[List[Dict[str, Any]]] = None,
+    user_timezone: Optional[str] = None,
+    exclude_message_id: Optional[str] = None,
 ) -> AsyncGenerator[str, None]:
     """Generates Server-Sent Events (SSE) stream for real-time typewriter UI with multimodal attachments."""
     try:
@@ -538,7 +587,9 @@ async def stream_chat_response(
             user_name=user_name,
             custom_instruction=custom_instruction,
             enable_search=enable_search,
-            attachments=attachments
+            attachments=attachments,
+            user_timezone=user_timezone,
+            exclude_message_id=exclude_message_id,
         )
 
         if result.get("error"):

@@ -1,7 +1,7 @@
 {
   "name": "GoldSea AI Chatbot",
   "short_name": "GoldSea",
-  "description": "Precision-engineered, genuinely helpful personal AI assistant for Gokul",
+  "description": "Personal AI assistant with live web grounding and private cloud memory",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#060d09",

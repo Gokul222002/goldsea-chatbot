@@ -68,16 +68,19 @@ class ChatRequest(BaseModel):
     tone: Optional[str] = None
     enable_search: bool = True
     attachments: Optional[List[Dict[str, Any]]] = None
+    user_timezone: Optional[str] = None
 
 class QuickActionRequest(BaseModel):
     action: str
     text: str
     conversation_id: Optional[str] = None
+    user_timezone: Optional[str] = None
 
 class PerReplyActionRequest(BaseModel):
     action: str  # "regenerate", "shorter", "detailed"
     message_id: str
     conversation_id: str
+    user_timezone: Optional[str] = None
 
 class MemoryItem(BaseModel):
     key: str

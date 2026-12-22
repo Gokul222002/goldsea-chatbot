@@ -15,7 +15,7 @@ services:
       - key: HOST
         value: 0.0.0.0
       - key: GEMINI_MODEL
-        value: gemini-3-flash-preview
+        value: gemini-flash-lite-latest
       - key: GEMINI_API_KEY
         sync: false
       - key: DATABASE_URL

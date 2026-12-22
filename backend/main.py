@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
@@ -79,7 +80,8 @@ async def health_check():
         "status": "healthy",
         "app": APP_NAME,
         "version": APP_VERSION,
-        "environment": ENVIRONMENT
+        "environment": ENVIRONMENT,
+        "server_time_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     }
 
 # PWA service worker and manifest served at root scope
