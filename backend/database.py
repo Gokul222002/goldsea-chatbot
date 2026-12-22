@@ -79,6 +79,8 @@ class User(Base):
     messages = relationship("Message", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     memories = relationship("Memory", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     files = relationship("UserFile", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
+    voice_settings = relationship("UserVoiceSetting", back_populates="user", uselist=False, cascade="all, delete-orphan", passive_deletes=True)
+    voice_usage_logs = relationship("VoiceUsageLog", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
 
 
 class EmailCode(Base):
@@ -174,6 +176,33 @@ class UserFile(Base):
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = relationship("User", back_populates="files")
+
+
+class UserVoiceSetting(Base):
+    __tablename__ = "user_voice_settings"
+
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    voice_id = Column(String(50), default="Kore", nullable=False)
+    language = Column(String(20), default="auto", nullable=False)  # 'auto' | 'en' | 'ta' | 'hi'
+    captions_enabled = Column(Boolean, default=True, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="voice_settings")
+
+
+class VoiceUsageLog(Base):
+    __tablename__ = "voice_usage_logs"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    conversation_id = Column(String(36), nullable=True)
+    voice_id = Column(String(50), default="Kore", nullable=False)
+    language = Column(String(20), default="auto", nullable=False)
+    duration_seconds = Column(Integer, default=0, nullable=False)
+    started_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+    ended_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="voice_usage_logs")
 
 
 # ------------------------------------------------------------------------------
@@ -790,3 +819,102 @@ def delete_user_file_record(user_id: str, file_id: str) -> bool:
         db.delete(f)
         db.commit()
         return True
+
+
+# ------------------------------------------------------------------------------
+# Voice Settings & Usage Repository
+# ------------------------------------------------------------------------------
+
+def get_user_voice_settings(user_id: str) -> Dict[str, Any]:
+    with SessionLocal() as db:
+        s = db.query(UserVoiceSetting).filter(UserVoiceSetting.user_id == user_id).first()
+        if not s:
+            return {
+                "voice_id": "Kore",
+                "language": "auto",
+                "captions_enabled": True,
+            }
+        return {
+            "voice_id": s.voice_id,
+            "language": s.language,
+            "captions_enabled": bool(s.captions_enabled),
+        }
+
+
+def save_user_voice_settings(
+    user_id: str,
+    voice_id: Optional[str] = None,
+    language: Optional[str] = None,
+    captions_enabled: Optional[bool] = None,
+) -> Dict[str, Any]:
+    now = utcnow()
+    with SessionLocal() as db:
+        s = db.query(UserVoiceSetting).filter(UserVoiceSetting.user_id == user_id).first()
+        if not s:
+            s = UserVoiceSetting(
+                user_id=user_id,
+                voice_id=voice_id or "Kore",
+                language=language or "auto",
+                captions_enabled=True if captions_enabled is None else bool(captions_enabled),
+                updated_at=now,
+            )
+            db.add(s)
+        else:
+            if voice_id is not None:
+                s.voice_id = voice_id
+            if language is not None:
+                s.language = language
+            if captions_enabled is not None:
+                s.captions_enabled = bool(captions_enabled)
+            s.updated_at = now
+        db.commit()
+        return {
+            "voice_id": s.voice_id,
+            "language": s.language,
+            "captions_enabled": bool(s.captions_enabled),
+        }
+
+
+def record_voice_usage(
+    user_id: str,
+    duration_seconds: int,
+    voice_id: str = "Kore",
+    language: str = "auto",
+    conversation_id: Optional[str] = None,
+    started_at: Optional[datetime] = None,
+    ended_at: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    dur = max(0, int(duration_seconds))
+    now = utcnow()
+    log = VoiceUsageLog(
+        id=str(uuid.uuid4()),
+        user_id=user_id,
+        conversation_id=conversation_id,
+        voice_id=voice_id,
+        language=language,
+        duration_seconds=dur,
+        started_at=started_at or (now - timedelta(seconds=dur)),
+        ended_at=ended_at or now,
+    )
+    with SessionLocal() as db:
+        db.add(log)
+        db.commit()
+        return {
+            "id": log.id,
+            "duration_seconds": dur,
+            "voice_id": voice_id,
+            "language": language,
+        }
+
+
+def get_user_voice_usage_today_seconds(user_id: str) -> int:
+    """Returns total seconds of voice usage by the user since UTC midnight."""
+    now = utcnow()
+    start_of_day = datetime(now.year, now.month, now.day, tzinfo=timezone.utc)
+    with SessionLocal() as db:
+        total = (
+            db.query(func.coalesce(func.sum(VoiceUsageLog.duration_seconds), 0))
+            .filter(VoiceUsageLog.user_id == user_id, VoiceUsageLog.ended_at >= start_of_day)
+            .scalar()
+        )
+        return int(total or 0)

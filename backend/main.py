@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from backend.config import APP_NAME, APP_VERSION, ENVIRONMENT, APP_BASE_URL, validate_production_config
 from backend.database import init_db
-from backend.routers import auth, account, chat, conversations, memory, search
+from backend.routers import auth, account, chat, conversations, memory, search, voice
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
@@ -43,7 +43,7 @@ async def add_security_headers(request: Request, call_next):
         "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com data:; "
         "img-src 'self' data: blob: https:; "
-        "connect-src 'self' https:; "
+        "connect-src 'self' https: ws: wss:; "
         "media-src 'self' blob: data:;"
     )
     if ENVIRONMENT == "production":
@@ -72,6 +72,7 @@ app.include_router(chat.router)
 app.include_router(conversations.router)
 app.include_router(memory.router)
 app.include_router(search.router)
+app.include_router(voice.router)
 
 # Health check endpoint for Render
 @app.get("/health")

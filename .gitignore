@@ -9,10 +9,11 @@ venv/
 .venv/
 ENV/
 
-# Database
+# Database & cached voice previews
 *.db
 *.sqlite3
 data/*.db
+data/voice_samples/
 
 # Environment variables
 .env

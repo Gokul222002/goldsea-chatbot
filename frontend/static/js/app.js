@@ -593,6 +593,12 @@
       console.error('Failed to load conversations', err);
     }
   }
+  window.goldseaRefreshConversations = async (convId) => {
+    await loadConversations();
+    if (convId && convId === currentConversationId) {
+      await loadConversationMessages(convId);
+    }
+  };
 
   function renderConversationsList() {
     conversationsList.innerHTML = '';
