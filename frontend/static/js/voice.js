@@ -16,6 +16,43 @@
     error: 'Connection issue',
   };
 
+  const STATE_SUBTEXTS = {
+    idle: 'Tap to start talking',
+    connecting: 'Waking up GoldSea...',
+    listening: "I'm listening — speak naturally",
+    thinking: 'Just a moment...',
+    speaking: 'Go ahead, interrupt me anytime',
+    muted: 'Microphone muted — tap mic to resume',
+    reconnecting: 'Getting you back on the line...',
+    error: 'Tap close or reopen Voice to try again',
+  };
+
+  const VOICE_ACCENTS = {
+    Kore: '#22c55e',   // Maya — Warm emerald
+    Aoede: '#14b8a6',  // Aria — Calm teal
+    Leda: '#84cc16',   // Nila — Energetic lime
+    Orus: '#10b981',   // Arjun — Deep jade
+    Puck: '#06b6d4',   // Rohan — Friendly cyan
+  };
+
+  function hexToRgba(hex, alpha = 0.24) {
+    const clean = (hex || '#22c55e').replace('#', '');
+    const r = parseInt(clean.slice(0, 2), 16) || 34;
+    const g = parseInt(clean.slice(2, 4), 16) || 197;
+    const b = parseInt(clean.slice(4, 6), 16) || 94;
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function haptic(ms = 14) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(ms);
+    } catch (_) {}
+  }
+
+  let emotionResetTimer = null;
+  let isMinimized = false;
+  let totalDailySeconds = 1800;
+
   let voiceConfig = null;
   let selectedVoiceId = 'Kore';
   let selectedLanguage = 'auto';
@@ -36,7 +73,7 @@
   let isMuted = false;
   let currentState = 'idle';
   let activeConversationId = null;
-  let remainingSeconds = 0;
+  let remainingSeconds = 1800;
   let maxSessionSeconds = 600;
   let sessionTimerInterval = null;
   let sessionStartTs = 0;
@@ -76,43 +113,112 @@
     return `${m}:${rem < 10 ? '0' : ''}${rem}`;
   }
 
-  function setStatus(state, customLabel) {
+  function applyVoiceAccent(voiceId) {
+    const accent = VOICE_ACCENTS[voiceId] || '#22c55e';
+    const overlay = qs('voice-mode-overlay');
+    if (overlay) {
+      overlay.style.setProperty('--voice-accent', accent);
+      overlay.style.setProperty('--voice-accent-soft', hexToRgba(accent, 0.26));
+    }
+    const mini = qs('voice-mini-bar');
+    if (mini) {
+      mini.style.borderColor = hexToRgba(accent, 0.55);
+    }
+  }
+
+  function triggerMascotEmotion(text) {
+    const wrap = qs('voice-mascot-wrap');
+    if (!wrap || !text) return;
+    let emotion = null;
+    if (/\b(thank|thanks|haha|hehe|lol|awesome|great|amazing|love it|yay|nice|cool|wonderful)\b|😊|😄|😂|🎉/i.test(text)) {
+      emotion = 'happy';
+    } else if (/\b(sad|sorry|tired|stressed|worried|anxious|hurt|cry|lonely|bad day|rough day)\b|😔|😢/i.test(text)) {
+      emotion = 'caring';
+    } else if (/\b(wow|whoa|really\?|no way|seriously\?|oh nice)\b|😮|😲/i.test(text)) {
+      emotion = 'surprised';
+    }
+    if (!emotion) return;
+    wrap.dataset.emotion = emotion;
+    if (emotionResetTimer) clearTimeout(emotionResetTimer);
+    emotionResetTimer = setTimeout(() => {
+      if (wrap) wrap.dataset.emotion = 'neutral';
+    }, 3200);
+  }
+
+  function setStatus(state, customLabel, customSubtext) {
     currentState = state;
     const overlay = qs('voice-mode-overlay');
     const label = qs('voice-state-label');
-    const orb = qs('voice-orb');
+    const subtext = qs('voice-state-subtext');
+    const connDot = qs('voice-conn-dot');
     if (overlay) {
       overlay.dataset.voiceState = state;
     }
     if (label) {
       label.textContent = customLabel || STATE_LABELS[state] || state;
     }
-    if (orb) {
-      orb.className = orb.className
-        .replace(/\bvoice-state-\w+/g, '')
-        .trim() + ` voice-state-${state}`;
+    if (subtext) {
+      subtext.textContent = customSubtext || STATE_SUBTEXTS[state] || '';
+    }
+    if (connDot) {
+      connDot.className = `w-2 h-2 rounded-full shrink-0 ${
+        state === 'error'
+          ? 'bg-red-400'
+          : state === 'muted'
+          ? 'bg-slate-400'
+          : state === 'speaking'
+          ? 'bg-teal-300 animate-pulse'
+          : state === 'connecting' || state === 'reconnecting'
+          ? 'bg-amber-400 animate-pulse'
+          : 'bg-spider-400 animate-pulse'
+      }`;
     }
   }
 
-  function showErrorBanner(msg) {
+  function showErrorBanner(msg, iconName) {
     const el = qs('voice-error-banner');
+    const textEl = qs('voice-error-text');
+    const iconWrap = qs('voice-error-illustration');
     if (!el) return;
     if (!msg) {
       el.classList.add('hidden');
-      el.textContent = '';
+      if (textEl) textEl.textContent = '';
       return;
     }
-    el.textContent = msg;
+    if (textEl) {
+      textEl.textContent = msg;
+    } else {
+      el.textContent = msg;
+    }
+    if (iconWrap) {
+      let chosen = iconName || 'alert-circle';
+      if (!iconName) {
+        const lower = msg.toLowerCase();
+        if (lower.includes('mic') || lower.includes('permission')) chosen = 'mic-off';
+        else if (lower.includes('internet') || lower.includes('network') || lower.includes('dropped')) chosen = 'wifi-off';
+        else if (lower.includes('minute') || lower.includes('limit') || lower.includes('tomorrow')) chosen = 'clock';
+      }
+      iconWrap.innerHTML = `<i data-lucide="${chosen}" class="w-5 h-5"></i>`;
+      if (window.lucide) window.lucide.createIcons();
+    }
     el.classList.remove('hidden');
   }
 
   function updateRemainingDisplay() {
     const el = qs('voice-remaining-label');
-    if (!el) return;
+    const ring = qs('voice-progress-ring');
     const elapsed = sessionStartTs ? Math.floor((Date.now() - sessionStartTs) / 1000) : 0;
     const remToday = Math.max(0, remainingSeconds - elapsed);
     const minsLeft = Math.ceil(remToday / 60);
-    el.textContent = remToday <= 120 ? `${formatMinutesSeconds(remToday)} left` : `${minsLeft} min left today`;
+    if (el) {
+      el.textContent = remToday <= 120 ? `${formatMinutesSeconds(remToday)} left` : `${minsLeft} min left`;
+    }
+    if (ring) {
+      const circumference = 56.55;
+      const denom = Math.max(60, totalDailySeconds || 1800);
+      const ratio = Math.max(0, Math.min(1, remToday / denom));
+      ring.style.strokeDashoffset = String((circumference * (1 - ratio)).toFixed(2));
+    }
   }
 
   function updateCaptionsUI() {
@@ -134,24 +240,39 @@
 
   function updateMuteUI() {
     const btn = qs('voice-mute-btn');
-    if (!btn) return;
-    btn.classList.toggle('bg-red-500/20', isMuted);
-    btn.classList.toggle('border-red-500/40', isMuted);
-    btn.classList.toggle('text-red-300', isMuted);
-    btn.setAttribute('aria-pressed', String(isMuted));
-    btn.title = isMuted ? 'Unmute microphone' : 'Mute microphone';
+    const miniBtn = qs('voice-mini-mute-btn');
     const iconName = isMuted ? 'mic-off' : 'mic';
-    btn.innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5"></i>`;
+    if (btn) {
+      btn.classList.toggle('bg-red-500/25', isMuted);
+      btn.classList.toggle('border-red-400/50', isMuted);
+      btn.classList.toggle('text-red-200', isMuted);
+      btn.setAttribute('aria-pressed', String(isMuted));
+      btn.title = isMuted ? 'Unmute microphone' : 'Mute microphone';
+      btn.innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5"></i>`;
+    }
+    if (miniBtn) {
+      miniBtn.classList.toggle('bg-red-500/30', isMuted);
+      miniBtn.classList.toggle('text-red-200', isMuted);
+      miniBtn.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4"></i>`;
+    }
     if (window.lucide) window.lucide.createIcons();
   }
 
   function updateCaptionsToggleUI() {
     const btn = qs('voice-captions-toggle-btn');
     if (!btn) return;
-    btn.classList.toggle('text-spider-400', captionsEnabled);
-    btn.classList.toggle('border-spider-500/40', captionsEnabled);
-    btn.classList.toggle('bg-spider-500/15', captionsEnabled);
+    btn.classList.toggle('is-active', captionsEnabled);
     btn.setAttribute('aria-pressed', String(captionsEnabled));
+  }
+
+  function updateLanguageChipsUI() {
+    const chipWrap = qs('voice-lang-chips');
+    if (!chipWrap) return;
+    chipWrap.querySelectorAll('.voice-lang-chip').forEach((chip) => {
+      const active = chip.dataset.lang === selectedLanguage;
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    });
   }
 
   function populateSelectors() {
@@ -167,26 +288,26 @@
         )
         .join('');
     }
+    updateLanguageChipsUI();
+    applyVoiceAccent(selectedVoiceId);
 
     if (voiceSel) {
       voiceSel.innerHTML = (voiceConfig.voices || [])
         .map((v) => {
           const active = v.id === selectedVoiceId;
+          const accent = VOICE_ACCENTS[v.id] || '#22c55e';
           return `
-            <div class="voice-card flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-all cursor-pointer ${
-              active
-                ? 'bg-spider-500/15 border-spider-400/60 text-white'
-                : 'bg-dark-900/70 border-spider-500/15 text-slate-300 hover:border-spider-500/40'
-            }" data-voice-id="${v.id}">
+            <div class="voice-card ${active ? 'voice-card-selected' : ''}" data-voice-id="${v.id}" style="--voice-accent:${accent}">
+              <div class="voice-card-avatar" aria-hidden="true">${v.name.charAt(0)}</div>
               <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-xs font-bold">${v.name}</span>
-                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-slate-400 capitalize">${v.gender}</span>
-                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-spider-500/15 text-spider-300">${v.tone}</span>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-bold text-white">${v.name}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-white/8 text-slate-300 capitalize">${v.gender}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-full text-white/95 font-semibold" style="background:${hexToRgba(accent, 0.25)};border:1px solid ${hexToRgba(accent, 0.45)}">${v.tone}</span>
                 </div>
                 <p class="text-[11px] text-slate-400 truncate mt-0.5">${v.description}</p>
               </div>
-              <button type="button" class="voice-sample-btn min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center rounded-xl bg-white/5 hover:bg-spider-500/20 text-spider-400 border border-spider-500/20 shrink-0" data-sample-voice="${v.id}" title="Play ${v.name} sample" aria-label="Play sample for ${v.name}">
+              <button type="button" class="voice-sample-btn" data-sample-voice="${v.id}" title="Play ${v.name} sample" aria-label="Play sample for ${v.name}">
                 <i data-lucide="play" class="w-4 h-4"></i>
               </button>
             </div>
@@ -200,9 +321,9 @@
           const vid = card.dataset.voiceId;
           if (!vid || vid === selectedVoiceId) return;
           selectedVoiceId = vid;
+          haptic(12);
           populateSelectors();
           persistSettings();
-          // Restart live session smoothly with the new voice if connected
           if (ws && ws.readyState === WebSocket.OPEN) {
             restartSessionForPreferenceChange();
           }
@@ -221,8 +342,12 @@
 
     const activeVoice = (voiceConfig.voices || []).find((v) => v.id === selectedVoiceId);
     const badge = qs('voice-active-name');
+    const miniLabel = qs('voice-mini-label');
     if (badge && activeVoice) {
       badge.textContent = `${activeVoice.name} · ${activeVoice.tone}`;
+    }
+    if (miniLabel && activeVoice) {
+      miniLabel.textContent = `${activeVoice.name} · Live`;
     }
   }
 
@@ -293,6 +418,7 @@
     selectedLanguage = voiceConfig.settings?.language || 'auto';
     captionsEnabled = voiceConfig.settings?.captions_enabled !== false;
     remainingSeconds = voiceConfig.limits?.remaining_seconds_today ?? 1800;
+    totalDailySeconds = (voiceConfig.limits?.minutes_per_day || 30) * 60;
     maxSessionSeconds = voiceConfig.limits?.max_session_seconds ?? 600;
     populateSelectors();
     updateCaptionsToggleUI();
@@ -518,9 +644,10 @@
   }
 
   function startOrbAnimationLoop() {
-    const orb = qs('voice-orb');
+    const mascotWrap = qs('voice-mascot-wrap');
+    const mouth = qs('mascot-mouth');
     const ringOuter = qs('voice-orb-ring-outer');
-    const bars = document.querySelectorAll('.voice-wave-bar');
+    const ringInner = qs('voice-mascot-ring');
     const freqData = aiAnalyser ? new Uint8Array(aiAnalyser.frequencyBinCount) : null;
 
     function tick() {
@@ -529,28 +656,40 @@
         aiAnalyser.getByteFrequencyData(freqData);
         let sum = 0;
         for (let i = 0; i < freqData.length; i++) sum += freqData[i];
-        aiEnergy = Math.min(1, (sum / freqData.length) / 90);
+        aiEnergy = Math.min(1, (sum / freqData.length) / 85);
       } else {
         aiEnergy *= 0.85;
       }
 
-      const energy = Math.max(
+      const activeEnergy = Math.max(
         currentState === 'speaking' ? aiEnergy : 0,
         !isMuted ? userEnergy : 0
       );
-      const scale = 1 + energy * 0.22;
-      if (orb) {
-        orb.style.transform = `scale(${scale.toFixed(3)})`;
-      }
+
       if (ringOuter) {
-        ringOuter.style.transform = `scale(${(1 + energy * 0.42).toFixed(3)})`;
-        ringOuter.style.opacity = String((0.25 + energy * 0.55).toFixed(2));
+        ringOuter.style.transform = `scale(${(1 + activeEnergy * 0.42).toFixed(3)})`;
+        ringOuter.style.opacity = String((0.28 + activeEnergy * 0.62).toFixed(2));
       }
-      bars.forEach((bar, i) => {
-        const wave = Math.sin(Date.now() * 0.008 + i * 0.9) * 0.35 + 0.65;
-        const h = Math.max(10, Math.round((0.18 + energy * 0.82 * wave) * 44));
-        bar.style.height = `${h}px`;
-      });
+      if (ringInner) {
+        ringInner.style.transform = `scale(${(1 + activeEnergy * 0.28).toFixed(3)})`;
+        ringInner.style.opacity = String((0.18 + activeEnergy * 0.5).toFixed(2));
+      }
+      if (mascotWrap && activeEnergy > 0.04) {
+        const bounce = currentState === 'speaking' ? -activeEnergy * 7 : -activeEnergy * 3;
+        const scale = 1 + activeEnergy * 0.07;
+        mascotWrap.style.transform = `translateY(${bounce.toFixed(1)}px) scale(${scale.toFixed(3)})`;
+      } else if (mascotWrap) {
+        mascotWrap.style.transform = '';
+      }
+      if (mouth) {
+        if (currentState === 'speaking' && aiEnergy > 0.05) {
+          const sy = 1 + aiEnergy * 1.15;
+          const sx = 1 + aiEnergy * 0.22;
+          mouth.style.transform = `scale(${sx.toFixed(2)}, ${sy.toFixed(2)})`;
+        } else {
+          mouth.style.transform = 'scale(1, 1)';
+        }
+      }
 
       levelRafId = requestAnimationFrame(tick);
     }
@@ -606,6 +745,7 @@
           remainingSeconds = msg.remaining_seconds ?? remainingSeconds;
           maxSessionSeconds = msg.max_session_seconds ?? maxSessionSeconds;
           updateRemainingDisplay();
+          haptic(18);
           setStatus(isMuted ? 'muted' : 'listening');
         } else if (msg.type === 'state') {
           if (msg.state === 'listening' && isMuted) {
@@ -628,13 +768,14 @@
           } else {
             liveUserCaption += msg.text || '';
           }
-          // Start fresh AI caption when user starts a new turn
           if (liveAiCaption && !activeSources.length) {
             liveAiCaption = '';
           }
+          triggerMascotEmotion(liveUserCaption);
           updateCaptionsUI();
         } else if (msg.type === 'ai_transcript') {
           liveAiCaption += msg.text || '';
+          triggerMascotEmotion(msg.text || '');
           updateCaptionsUI();
         } else if (msg.type === 'turn_complete') {
           // Keep captions visible until next utterance begins
@@ -747,9 +888,35 @@
     }
   }
 
+  function minimizeVoiceMode() {
+    if (!isOpen) return;
+    isMinimized = true;
+    const overlay = qs('voice-mode-overlay');
+    const mini = qs('voice-mini-bar');
+    if (overlay) overlay.classList.add('hidden');
+    if (mini) mini.classList.remove('hidden');
+    document.body.classList.remove('overflow-hidden');
+    haptic(10);
+  }
+
+  function expandVoiceMode() {
+    if (!isOpen) return;
+    isMinimized = false;
+    const overlay = qs('voice-mode-overlay');
+    const mini = qs('voice-mini-bar');
+    if (mini) mini.classList.add('hidden');
+    if (overlay) overlay.classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+    haptic(10);
+  }
+
   function closeVoiceMode(hideOverlay = true) {
     userEndedCall = true;
     isOpen = false;
+    isMinimized = false;
+    haptic(20);
+    const mini = qs('voice-mini-bar');
+    if (mini) mini.classList.add('hidden');
     if (levelRafId) {
       cancelAnimationFrame(levelRafId);
       levelRafId = null;
@@ -795,6 +962,7 @@
 
   function toggleMute() {
     isMuted = !isMuted;
+    haptic(12);
     if (workletNode) {
       workletNode.port.postMessage({ type: 'mute', muted: isMuted });
     }
@@ -825,6 +993,45 @@
     if (panel) panel.classList.toggle('hidden');
   }
 
+  function setTestState(state) {
+    const overlay = qs('voice-mode-overlay');
+    if (!overlay) return;
+    overlay.classList.remove('hidden');
+    applyVoiceAccent(selectedVoiceId);
+    if (!remainingSeconds) remainingSeconds = 1800;
+    showErrorBanner('');
+    liveUserCaption = '';
+    liveAiCaption = '';
+    isMuted = state === 'muted';
+    if (state === 'speaking') {
+      liveUserCaption = 'Can you say hi in Tamil?';
+      liveAiCaption = 'வணக்கம்! எப்படி இருக்கீங்க? நான் GoldSea.';
+      setStatus('speaking');
+    } else if (state === 'thinking') {
+      liveUserCaption = 'What is the weather in Chennai today?';
+      setStatus('thinking');
+    } else if (state === 'muted') {
+      setStatus('muted');
+    } else if (state === 'error') {
+      setStatus('error', 'Mic required');
+      showErrorBanner('Microphone permission denied. Allow mic access in your browser settings and try again.', 'mic-off');
+    } else {
+      setStatus(state || 'listening');
+    }
+    updateMuteUI();
+    updateCaptionsUI();
+    updateLanguageChipsUI();
+    updateRemainingDisplay();
+  }
+
+  function openVoiceSettingsOnly() {
+    openVoiceMode().catch(() => {});
+    setTimeout(() => {
+      const panel = qs('voice-settings-panel');
+      if (panel) panel.classList.remove('hidden');
+    }, 250);
+  }
+
   function init() {
     const openBtn = qs('live-voice-btn');
     if (openBtn) openBtn.addEventListener('click', openVoiceMode);
@@ -834,6 +1041,18 @@
 
     const closeBtn = qs('voice-close-btn');
     if (closeBtn) closeBtn.addEventListener('click', () => closeVoiceMode(true));
+
+    const minBtn = qs('voice-minimize-btn');
+    if (minBtn) minBtn.addEventListener('click', minimizeVoiceMode);
+
+    const miniExpandBtn = qs('voice-mini-expand-btn');
+    if (miniExpandBtn) miniExpandBtn.addEventListener('click', expandVoiceMode);
+
+    const miniMuteBtn = qs('voice-mini-mute-btn');
+    if (miniMuteBtn) miniMuteBtn.addEventListener('click', toggleMute);
+
+    const miniEndBtn = qs('voice-mini-end-btn');
+    if (miniEndBtn) miniEndBtn.addEventListener('click', () => closeVoiceMode(true));
 
     const muteBtn = qs('voice-mute-btn');
     if (muteBtn) muteBtn.addEventListener('click', toggleMute);
@@ -847,10 +1066,30 @@
     const settingsCloseBtn = qs('voice-settings-close-btn');
     if (settingsCloseBtn) settingsCloseBtn.addEventListener('click', toggleSettingsDrawer);
 
+    const chipWrap = qs('voice-lang-chips');
+    if (chipWrap) {
+      chipWrap.querySelectorAll('.voice-lang-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const lang = chip.dataset.lang;
+          if (!lang || lang === selectedLanguage) return;
+          selectedLanguage = lang;
+          haptic(10);
+          const langSel = qs('voice-language-select');
+          if (langSel) langSel.value = lang;
+          updateLanguageChipsUI();
+          persistSettings();
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            restartSessionForPreferenceChange();
+          }
+        });
+      });
+    }
+
     const langSel = qs('voice-language-select');
     if (langSel) {
       langSel.addEventListener('change', (e) => {
         selectedLanguage = e.target.value;
+        updateLanguageChipsUI();
         persistSettings();
         if (ws && ws.readyState === WebSocket.OPEN) {
           restartSessionForPreferenceChange();
@@ -861,6 +1100,11 @@
     // Escape closes voice mode
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && isOpen) {
+        const panel = qs('voice-settings-panel');
+        if (panel && !panel.classList.contains('hidden')) {
+          panel.classList.add('hidden');
+          return;
+        }
         closeVoiceMode(true);
       }
     });
@@ -873,7 +1117,14 @@
     });
   }
 
-  window.GoldSeaVoice = { open: openVoiceMode, close: closeVoiceMode };
+  window.GoldSeaVoice = {
+    open: openVoiceMode,
+    close: closeVoiceMode,
+    minimize: minimizeVoiceMode,
+    expand: expandVoiceMode,
+    openSettings: openVoiceSettingsOnly,
+    __setTestState: setTestState,
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
