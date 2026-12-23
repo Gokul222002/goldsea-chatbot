@@ -126,14 +126,14 @@ VOICE_CATALOG = [
     },
     {
         "id": "Orus",
-        "name": "Arjun",
+        "name": "John",
         "gender": "male",
         "tone": "Deep",
         "description": "Deep, steady, and reassuring voice",
     },
     {
         "id": "Puck",
-        "name": "Rohan",
+        "name": "Henry",
         "gender": "male",
         "tone": "Friendly",
         "description": "Upbeat, warm, and conversational",

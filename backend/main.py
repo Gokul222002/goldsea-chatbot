@@ -4,6 +4,7 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 
@@ -57,6 +58,10 @@ if APP_BASE_URL:
     if clean_base not in cors_origins:
         cors_origins.append(clean_base)
 
+app.add_middleware(
+    GZipMiddleware,
+    minimum_size=500,
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins if ENVIRONMENT == "production" else ["*"],

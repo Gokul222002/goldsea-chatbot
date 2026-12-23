@@ -208,15 +208,15 @@
     updateHeroGreeting('Guest');
     updateWebSearchToggleUI();
 
-    await fetchCsrfToken();
-    const authenticated = await checkAuthState();
+    const [, authenticated] = await Promise.all([fetchCsrfToken(), checkAuthState()]);
     if (authenticated) {
-      await loadConversations();
+      const tasks = [loadConversations()];
       if (currentConversationId) {
-        await loadConversationMessages(currentConversationId);
+        tasks.push(loadConversationMessages(currentConversationId));
       } else {
         showWelcome();
       }
+      await Promise.all(tasks);
     }
   }
 
@@ -2762,9 +2762,7 @@
   function initServiceWorker() {
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js')
-          .then((reg) => reg.update().catch(() => {}))
-          .catch(() => {});
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
       });
     }
 

@@ -229,8 +229,8 @@ print(is_palindrome("RaceCar"))  # True</code></pre>
                                 { id: 'Kore', name: 'Maya', gender: 'female', tone: 'Warm', description: 'Warm, clear, and expressive', color: '#22c55e' },
                                 { id: 'Aoede', name: 'Aria', gender: 'female', tone: 'Calm', description: 'Calm, soothing, relaxed', color: '#14b8a6' },
                                 { id: 'Leda', name: 'Nila', gender: 'female', tone: 'Energetic', description: 'Bright, cheerful, friendly', color: '#84cc16' },
-                                { id: 'Orus', name: 'Arjun', gender: 'male', tone: 'Deep', description: 'Deep, steady, reassuring', color: '#10b981' },
-                                { id: 'Puck', name: 'Rohan', gender: 'male', tone: 'Friendly', description: 'Upbeat, warm, conversational', color: '#06b6d4' }
+                                { id: 'Orus', name: 'John', gender: 'male', tone: 'Deep', description: 'Deep, steady, reassuring', color: '#10b981' },
+                                { id: 'Puck', name: 'Henry', gender: 'male', tone: 'Friendly', description: 'Upbeat, warm, conversational', color: '#06b6d4' }
                             ].map((v, i) => `
                               <div class="voice-card ${i===0?'voice-card-selected':''}" data-voice-id="${v.id}" style="--voice-accent:${v.color}">
                                 <div class="voice-card-avatar">${v.name[0]}</div>

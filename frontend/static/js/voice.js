@@ -31,8 +31,8 @@
     Kore: '#22c55e',   // Maya — Warm emerald
     Aoede: '#14b8a6',  // Aria — Calm teal
     Leda: '#84cc16',   // Nila — Energetic lime
-    Orus: '#10b981',   // Arjun — Deep jade
-    Puck: '#06b6d4',   // Rohan — Friendly cyan
+    Orus: '#10b981',   // John — Deep jade
+    Puck: '#06b6d4',   // Henry — Friendly cyan
   };
 
   function hexToRgba(hex, alpha = 0.24) {

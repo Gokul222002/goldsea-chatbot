@@ -1,4 +1,4 @@
-const CACHE_NAME = 'goldsea-auth-v8';
+const CACHE_NAME = 'goldsea-auth-v9';
 const PRECACHE_ASSETS = [
   '/',
   '/static/css/app.css',
@@ -47,9 +47,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML/CSS/JS/static assets so broken old layouts are never stale-served
+  // Stale-while-revalidate for /static/ assets: instant load from cache, silent background refresh
+  if (url.pathname.startsWith('/static/')) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          const networkFetch = fetch(event.request)
+            .then((response) => {
+              if (response && response.status === 200) {
+                cache.put(event.request, response.clone()).catch(() => {});
+              }
+              return response;
+            })
+            .catch(() => cached);
+          return cached || networkFetch;
+        })
+      )
+    );
+    return;
+  }
+
+  // Network-first for HTML shell with fast cache fallback
   event.respondWith(
-    fetch(event.request, { cache: 'no-cache' })
+    fetch(event.request)
       .then((response) => {
         if (response && response.status === 200) {
           const responseClone = response.clone();

@@ -550,7 +550,7 @@
     particleRafId = requestAnimationFrame(step);
   }
 
-  // --- Dynamic <meta name="theme-color"> & PWA Manifest ---
+  // --- Dynamic <meta name="theme-color"> & status bar (static manifest.json avoids Chrome reload spinners) ---
   function updateMetaAndManifest(bgHex, surfaceHex, mode) {
     let meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) {
@@ -558,36 +558,15 @@
       meta.name = 'theme-color';
       document.head.appendChild(meta);
     }
-    meta.content = bgHex;
-
-    let statusMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
-    if (statusMeta) {
-      statusMeta.content = mode === 'light' ? 'default' : 'black-translucent';
+    if (meta.content !== bgHex) {
+      meta.content = bgHex;
     }
 
-    try {
-      const mLink = document.querySelector('link[rel="manifest"]');
-      if (mLink && !mLink._origHref) mLink._origHref = mLink.href;
-      const manifestData = {
-        name: 'GoldSea AI',
-        short_name: 'GoldSea',
-        start_url: '/',
-        display: 'standalone',
-        background_color: bgHex,
-        theme_color: surfaceHex,
-        icons: [
-          { src: '/static/images/spider-avatar.png', sizes: '192x192', type: 'image/png' },
-          { src: '/static/images/spider-avatar.png', sizes: '512x512', type: 'image/png' },
-        ],
-      };
-      const blob = new Blob([JSON.stringify(manifestData)], { type: 'application/manifest+json' });
-      const blobUrl = URL.createObjectURL(blob);
-      if (mLink) {
-        if (mLink._blobUrl) URL.revokeObjectURL(mLink._blobUrl);
-        mLink._blobUrl = blobUrl;
-        mLink.href = blobUrl;
-      }
-    } catch (_) {}
+    let statusMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    const targetStyle = mode === 'light' ? 'default' : 'black-translucent';
+    if (statusMeta && statusMeta.content !== targetStyle) {
+      statusMeta.content = targetStyle;
+    }
   }
 
   // --- Core Apply Function ---
