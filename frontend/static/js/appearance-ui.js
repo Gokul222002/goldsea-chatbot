@@ -7,7 +7,20 @@
   'use strict';
 
   let activeFilter = 'all'; // 'all' | 'dark' | 'light' | 'colorful' | 'minimal'
+  let activeSectionTab = 'themes'; // 'themes' | 'accent' | 'background' | 'layout'
   let searchQuery = '';
+
+  function switchSectionTab(tabName) {
+    activeSectionTab = tabName || 'themes';
+    document.querySelectorAll('#appearance-section-tabs [data-section-tab]').forEach((btn) => {
+      const active = btn.dataset.sectionTab === activeSectionTab;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('#appearance-modal [data-section-panel]').forEach((panel) => {
+      panel.classList.toggle('hidden', panel.dataset.sectionPanel !== activeSectionTab);
+    });
+  }
 
   function qs(id) {
     return document.getElementById(id);
@@ -202,16 +215,16 @@
   }
 
   function renderAll() {
+    switchSectionTab(activeSectionTab);
     syncSegmentedControls();
     renderThemeGrid();
     renderAccentSwatches();
-    renderVoiceAvatarGrid();
     if (window.lucide) window.lucide.createIcons();
   }
 
   function bindControls() {
-    // Open triggers
-    ['sidebar-appearance-btn', 'settings-appearance-btn', 'voice-customize-look-btn'].forEach((id) => {
+    // Open triggers (Appearance stays strictly in Sidebar/Settings, NOT inside Voice page)
+    ['sidebar-appearance-btn', 'settings-appearance-btn'].forEach((id) => {
       const el = qs(id);
       if (!el) return;
       el.addEventListener('click', () => {
@@ -220,6 +233,13 @@
         const settingsModal = qs('account-settings-modal');
         if (settingsModal && id === 'settings-appearance-btn') settingsModal.classList.add('hidden');
         openAppearanceModal();
+      });
+    });
+
+    // Top section tabs: Themes | Accent Color | Background | Text & Layout
+    document.querySelectorAll('#appearance-section-tabs [data-section-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        switchSectionTab(tab.dataset.sectionTab);
       });
     });
 

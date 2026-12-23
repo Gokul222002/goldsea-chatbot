@@ -1060,9 +1060,93 @@
     }, 250);
   }
 
+  function switchVoiceSheetTab(tab) {
+    const isLook = tab === 'look';
+    const vBtn = qs('voice-tab-voices-btn');
+    const lBtn = qs('voice-tab-look-btn');
+    const vPanel = qs('voice-panel-voices');
+    const lPanel = qs('voice-panel-look');
+    if (vBtn) vBtn.classList.toggle('is-active', !isLook);
+    if (lBtn) lBtn.classList.toggle('is-active', isLook);
+    if (vPanel) vPanel.classList.toggle('hidden', isLook);
+    if (lPanel) lPanel.classList.toggle('hidden', !isLook);
+    if (isLook) renderVoiceLookControls();
+  }
+
+  function renderVoiceLookControls() {
+    const grid = qs('voice-page-avatars');
+    const liveBox = qs('voice-look-live-preview');
+    if (!window.GoldSeaThemes || !window.GoldSeaVoiceAvatars) return;
+    const prefs = window.GoldSeaThemes.getPrefs();
+    const { AVATAR_CATALOG, renderMiniPreview } = window.GoldSeaVoiceAvatars;
+
+    if (grid) {
+      grid.innerHTML = AVATAR_CATALOG.map((av) => {
+        const active = prefs.voiceAvatar === av.id;
+        return `
+          <button type="button" class="voice-avatar-card ${active ? 'is-selected' : ''}" data-vp-avatar="${av.id}" aria-pressed="${active}">
+            <div class="voice-avatar-thumb">${renderMiniPreview(av.id)}</div>
+            <span class="text-[11px] font-semibold truncate w-full text-center" style="color: var(--text)">${av.name}</span>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-vp-avatar]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          haptic(10);
+          window.GoldSeaThemes.update({ voiceAvatar: btn.dataset.vpAvatar, voiceAvatarManual: true });
+          renderVoiceLookControls();
+        });
+      });
+    }
+
+    if (liveBox) {
+      window.GoldSeaVoiceAvatars.render(prefs.voiceAvatar || 'spider', liveBox);
+    }
+
+    document.querySelectorAll('#voice-panel-look [data-voice-pref]').forEach((btn) => {
+      const k = btn.dataset.voicePref;
+      const v = btn.dataset.voiceVal;
+      const active = String(prefs[k]) === String(v);
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+
+    const wrap = qs('voice-page-custom-accent-wrap');
+    const picker = qs('voice-page-custom-accent-picker');
+    if (wrap) wrap.classList.toggle('hidden', prefs.voiceAccentMode !== 'custom');
+    if (picker && /^#[0-9a-fA-F]{6}$/.test(prefs.voiceCustomAccent || '')) {
+      picker.value = prefs.voiceCustomAccent;
+    }
+  }
+
   function init() {
     const openBtn = qs('live-voice-btn');
     if (openBtn) openBtn.addEventListener('click', openVoiceMode);
+
+    const vTabVoices = qs('voice-tab-voices-btn');
+    const vTabLook = qs('voice-tab-look-btn');
+    if (vTabVoices) vTabVoices.addEventListener('click', () => switchVoiceSheetTab('voices'));
+    if (vTabLook) vTabLook.addEventListener('click', () => switchVoiceSheetTab('look'));
+
+    document.querySelectorAll('#voice-panel-look [data-voice-pref]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        haptic(8);
+        if (window.GoldSeaThemes) {
+          window.GoldSeaThemes.update({ [btn.dataset.voicePref]: btn.dataset.voiceVal });
+          renderVoiceLookControls();
+        }
+      });
+    });
+
+    const vpPicker = qs('voice-page-custom-accent-picker');
+    if (vpPicker) {
+      vpPicker.addEventListener('input', (e) => {
+        if (window.GoldSeaThemes) {
+          window.GoldSeaThemes.update({ voiceAccentMode: 'custom', voiceCustomAccent: e.target.value }, { transition: false });
+        }
+      });
+    }
 
     const endBtn = qs('voice-end-btn');
     if (endBtn) endBtn.addEventListener('click', () => closeVoiceMode(true));
@@ -1148,8 +1232,11 @@
     window.addEventListener('goldsea:appearance-changed', () => {
       applyVoiceAccent(selectedVoiceId);
       renderActiveAvatar();
+      const lPanel = qs('voice-panel-look');
+      if (lPanel && !lPanel.classList.contains('hidden')) renderVoiceLookControls();
     });
     renderActiveAvatar();
+    renderVoiceLookControls();
   }
 
   window.GoldSeaVoice = {

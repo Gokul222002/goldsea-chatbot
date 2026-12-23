@@ -1239,18 +1239,57 @@
       <div class="w-10 h-1 rounded-full bg-white/20 mx-auto sm:hidden mb-1"></div>
       <div class="flex items-center justify-between">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
-          <i data-lucide="sparkles" class="w-4 h-4 text-spider-400"></i>
-          Choose Voice
+          <i data-lucide="audio-lines" class="w-4 h-4 text-spider-400"></i>
+          Voice Settings
         </h3>
-        <button id="voice-settings-close-btn" type="button" aria-label="Close voice picker" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-white rounded-full hover:bg-white/5">
+        <button id="voice-settings-close-btn" type="button" aria-label="Close voice settings" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-white rounded-full hover:bg-white/5">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <div id="voice-picker-list" class="space-y-2"></div>
-      <button id="voice-customize-look-btn" type="button" class="w-full min-h-[44px] mt-2 flex items-center justify-center gap-2 rounded-xl border border-spider-500/25 bg-spider-500/10 text-spider-400 text-xs font-semibold hover:bg-spider-500/20 transition-colors">
-        <i data-lucide="palette" class="w-4 h-4"></i>
-        <span>Customize Avatar & Theme</span>
-      </button>
+
+      <!-- Clean 2-tab switcher right inside the Voice page: Voices | Look -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl border" style="background: var(--surface); border-color: var(--border)">
+        <button type="button" id="voice-tab-voices-btn" class="seg-btn is-active" data-voice-tab="voices">Voices</button>
+        <button type="button" id="voice-tab-look-btn" class="seg-btn" data-voice-tab="look">Avatar & Look</button>
+      </div>
+
+      <!-- Tab 1: Choose Voice (Maya, Aria, Nila, John, Henry) -->
+      <div id="voice-panel-voices" class="space-y-2">
+        <div id="voice-picker-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Tab 2: Voice Avatar, Background & Accent (right inside Voice page!) -->
+      <div id="voice-panel-look" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold" style="color: var(--text-muted)">Avatar Style</span>
+          <div id="voice-look-live-preview" class="w-11 h-11 flex items-center justify-center"></div>
+        </div>
+        <div id="voice-page-avatars" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+
+        <div class="space-y-1.5 pt-1">
+          <div class="text-xs font-semibold" style="color: var(--text-muted)">Voice Background</div>
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+            <button type="button" class="seg-btn" data-voice-pref="voiceBg" data-voice-val="theme">Theme</button>
+            <button type="button" class="seg-btn" data-voice-pref="voiceBg" data-voice-val="gradient">Gradient</button>
+            <button type="button" class="seg-btn" data-voice-pref="voiceBg" data-voice-val="solid">Solid</button>
+            <button type="button" class="seg-btn" data-voice-pref="voiceBg" data-voice-val="particles">Particles</button>
+            <button type="button" class="seg-btn" data-voice-pref="voiceBg" data-voice-val="blur">Blur</button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-semibold" style="color: var(--text-muted)">Voice Accent Color</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" class="seg-btn" data-voice-pref="voiceAccentMode" data-voice-val="follow">Follow app</button>
+            <button type="button" class="seg-btn" data-voice-pref="voiceAccentMode" data-voice-val="per-voice">Per voice</button>
+            <button type="button" class="seg-btn" data-voice-pref="voiceAccentMode" data-voice-val="custom">Custom</button>
+          </div>
+          <div id="voice-page-custom-accent-wrap" class="hidden pt-1 flex items-center gap-2">
+            <input id="voice-page-custom-accent-picker" type="color" value="#22c55e" class="w-11 h-11 rounded-xl border cursor-pointer bg-transparent p-0.5" style="border-color: var(--border)">
+            <span class="text-xs" style="color: var(--text-muted)">Custom voice avatar & glow color</span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1294,56 +1333,58 @@
         </div>
       </div>
 
-      <!-- Scrollable Body -->
-      <div class="flex-1 overflow-y-auto p-4 space-y-6">
-        <!-- 1. Mode & Plain Mode -->
-        <section class="space-y-3">
+      <!-- Sticky Compact Tab Bar (Title -> its customization, zero endless scrolling!) -->
+      <div id="appearance-section-tabs" class="px-4 py-2 border-b shrink-0 chips-scroll-row gap-1.5" role="tablist" style="background: var(--bg-elevated); border-color: var(--border)">
+        <button type="button" role="tab" class="appearance-filter-tab is-active" data-section-tab="themes">Themes</button>
+        <button type="button" role="tab" class="appearance-filter-tab" data-section-tab="accent">Accent Color</button>
+        <button type="button" role="tab" class="appearance-filter-tab" data-section-tab="background">Background</button>
+        <button type="button" role="tab" class="appearance-filter-tab" data-section-tab="layout">Text & Layout</button>
+      </div>
+
+      <!-- Focused Single-Section Body (No Long Scrolling!) -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+        <!-- Tab 1: Themes & Mode -->
+        <section data-section-panel="themes" class="space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted)">Mode</h3>
-            <label class="inline-flex items-center gap-2 cursor-pointer select-none min-h-[44px] px-3 rounded-xl border" style="background: var(--surface); border-color: var(--border)">
+            <div class="grid grid-cols-3 gap-1.5 flex-1 min-w-[200px]">
+              <button type="button" class="seg-btn" data-pref-key="mode" data-pref-val="dark">Dark</button>
+              <button type="button" class="seg-btn" data-pref-key="mode" data-pref-val="light">Light</button>
+              <button type="button" class="seg-btn" data-pref-key="mode" data-pref-val="system">System</button>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none min-h-[44px] px-3 rounded-xl border shrink-0" style="background: var(--surface); border-color: var(--border)">
               <input id="appearance-plain-toggle" type="checkbox" class="w-4 h-4 accent-[var(--accent)]">
-              <span class="text-xs font-semibold">Plain / Minimal mode</span>
+              <span class="text-xs font-semibold">Plain mode</span>
             </label>
           </div>
-          <div class="grid grid-cols-3 gap-2">
-            <button type="button" class="seg-btn" data-pref-key="mode" data-pref-val="dark">Dark</button>
-            <button type="button" class="seg-btn" data-pref-key="mode" data-pref-val="light">Light</button>
-            <button type="button" class="seg-btn" data-pref-key="mode" data-pref-val="system">System</button>
-          </div>
-        </section>
-
-        <!-- 2. Accent Color (16 swatches + Custom hex) -->
-        <section class="space-y-3">
-          <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted)">Accent Color</h3>
-          <div id="appearance-accent-swatches" class="flex flex-wrap gap-2"></div>
-          <div class="flex flex-wrap items-center gap-2 pt-1">
-            <label class="inline-flex items-center gap-2 text-xs font-semibold">
-              <span>Custom:</span>
-              <input id="appearance-custom-accent-picker" type="color" value="#22c55e" class="w-11 h-11 rounded-xl border cursor-pointer bg-transparent p-0.5" style="border-color: var(--border)">
-            </label>
-            <input id="appearance-custom-accent-hex" type="text" maxlength="7" placeholder="#22c55e" class="min-h-[44px] w-28 px-3 rounded-xl border text-base sm:text-xs font-mono focus:outline-none" style="background: var(--surface); border-color: var(--border); color: var(--text)">
-          </div>
-        </section>
-
-        <!-- 3. 32 Themes with Filter Tabs & Search -->
-        <section class="space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted)">Themes (32)</h3>
-            <input id="appearance-theme-search" type="text" placeholder="Search themes..." class="min-h-[40px] w-full sm:w-48 px-3 rounded-xl border text-base sm:text-xs focus:outline-none" style="background: var(--surface); border-color: var(--border); color: var(--text)">
-          </div>
-          <div id="appearance-filter-tabs" class="chips-scroll-row gap-1.5" role="tablist">
-            <button type="button" role="tab" class="appearance-filter-tab is-active" data-filter="all">All</button>
-            <button type="button" role="tab" class="appearance-filter-tab" data-filter="dark">Dark</button>
-            <button type="button" role="tab" class="appearance-filter-tab" data-filter="light">Light</button>
-            <button type="button" role="tab" class="appearance-filter-tab" data-filter="colorful">Colorful</button>
-            <button type="button" role="tab" class="appearance-filter-tab" data-filter="minimal">Minimal</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="appearance-filter-tabs" class="chips-scroll-row gap-1.5 flex-1" role="tablist">
+              <button type="button" role="tab" class="appearance-filter-tab is-active" data-filter="all">All</button>
+              <button type="button" role="tab" class="appearance-filter-tab" data-filter="dark">Dark</button>
+              <button type="button" role="tab" class="appearance-filter-tab" data-filter="light">Light</button>
+              <button type="button" role="tab" class="appearance-filter-tab" data-filter="colorful">Colorful</button>
+              <button type="button" role="tab" class="appearance-filter-tab" data-filter="minimal">Minimal</button>
+            </div>
+            <input id="appearance-theme-search" type="text" placeholder="Search 32 themes..." class="min-h-[40px] w-full sm:w-44 px-3 rounded-xl border text-base sm:text-xs focus:outline-none" style="background: var(--surface); border-color: var(--border); color: var(--text)">
           </div>
           <div id="appearance-theme-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"></div>
         </section>
 
-        <!-- 4. Background Style -->
-        <section class="space-y-3">
-          <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted)">Background</h3>
+        <!-- Tab 2: Accent Color (16 swatches + Custom hex) -->
+        <section data-section-panel="accent" class="hidden space-y-4">
+          <p class="text-xs" style="color: var(--text-muted)">Choose your highlight color for buttons, send button, links, active chat bar, and focus rings.</p>
+          <div id="appearance-accent-swatches" class="flex flex-wrap gap-2.5"></div>
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t" style="border-color: var(--border)">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold">
+              <span>Custom hex:</span>
+              <input id="appearance-custom-accent-picker" type="color" value="#22c55e" class="w-11 h-11 rounded-xl border cursor-pointer bg-transparent p-0.5" style="border-color: var(--border)">
+            </label>
+            <input id="appearance-custom-accent-hex" type="text" maxlength="7" placeholder="#22c55e" class="min-h-[44px] w-32 px-3 rounded-xl border text-base sm:text-xs font-mono focus:outline-none" style="background: var(--surface); border-color: var(--border); color: var(--text)">
+          </div>
+        </section>
+
+        <!-- Tab 3: Background Style -->
+        <section data-section-panel="background" class="hidden space-y-4">
+          <p class="text-xs" style="color: var(--text-muted)">Pick the chat background style and adjust its intensity.</p>
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <button type="button" class="seg-btn" data-pref-key="backgroundStyle" data-pref-val="none">None</button>
             <button type="button" class="seg-btn" data-pref-key="backgroundStyle" data-pref-val="gradient">Gradient</button>
@@ -1351,18 +1392,17 @@
             <button type="button" class="seg-btn" data-pref-key="backgroundStyle" data-pref-val="spider">Spider</button>
             <button type="button" class="seg-btn" data-pref-key="backgroundStyle" data-pref-val="particles">Particles</button>
           </div>
-          <div class="flex items-center gap-3">
-            <span class="text-xs whitespace-nowrap" style="color: var(--text-muted)">Intensity</span>
+          <div class="flex items-center gap-3 p-3 rounded-xl border" style="background: var(--surface); border-color: var(--border)">
+            <span class="text-xs whitespace-nowrap font-medium" style="color: var(--text-muted)">Intensity</span>
             <input id="appearance-bg-intensity" type="range" min="0" max="100" value="45" class="flex-1 accent-[var(--accent)] min-h-[44px]">
             <span id="appearance-bg-intensity-val" class="text-xs font-mono w-10 text-right">45%</span>
           </div>
         </section>
 
-        <!-- 5. Text & Layout -->
-        <section class="space-y-4">
-          <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted)">Text & Layout</h3>
+        <!-- Tab 4: Text & Layout -->
+        <section data-section-panel="layout" class="hidden space-y-4">
           <div class="space-y-1.5">
-            <div class="text-xs" style="color: var(--text-muted)">Font Size</div>
+            <div class="text-xs font-semibold" style="color: var(--text-muted)">Font Size</div>
             <div class="grid grid-cols-4 gap-2">
               <button type="button" class="seg-btn" data-pref-key="fontSize" data-pref-val="sm">Small</button>
               <button type="button" class="seg-btn" data-pref-key="fontSize" data-pref-val="md">Medium</button>
@@ -1371,7 +1411,7 @@
             </div>
           </div>
           <div class="space-y-1.5">
-            <div class="text-xs" style="color: var(--text-muted)">Density</div>
+            <div class="text-xs font-semibold" style="color: var(--text-muted)">Density</div>
             <div class="grid grid-cols-3 gap-2">
               <button type="button" class="seg-btn" data-pref-key="density" data-pref-val="compact">Compact</button>
               <button type="button" class="seg-btn" data-pref-key="density" data-pref-val="comfortable">Comfortable</button>
@@ -1379,7 +1419,7 @@
             </div>
           </div>
           <div class="space-y-1.5">
-            <div class="text-xs" style="color: var(--text-muted)">Corner Roundness</div>
+            <div class="text-xs font-semibold" style="color: var(--text-muted)">Corner Roundness</div>
             <div class="grid grid-cols-4 gap-2">
               <button type="button" class="seg-btn" data-pref-key="radius" data-pref-val="sharp">Sharp</button>
               <button type="button" class="seg-btn" data-pref-key="radius" data-pref-val="medium">Medium</button>
@@ -1388,7 +1428,7 @@
             </div>
           </div>
           <div class="space-y-1.5">
-            <div class="text-xs" style="color: var(--text-muted)">Message Style</div>
+            <div class="text-xs font-semibold" style="color: var(--text-muted)">Message Style</div>
             <div class="grid grid-cols-3 gap-2">
               <button type="button" class="seg-btn" data-pref-key="bubbleStyle" data-pref-val="bubbles">Bubbles</button>
               <button type="button" class="seg-btn" data-pref-key="bubbleStyle" data-pref-val="flat">Flat</button>
@@ -1396,46 +1436,13 @@
             </div>
           </div>
           <div class="space-y-1.5">
-            <div class="text-xs" style="color: var(--text-muted)">Font Family (Tamil & Hindi included)</div>
+            <div class="text-xs font-semibold" style="color: var(--text-muted)">Font Family (Tamil & Hindi included)</div>
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
               <button type="button" class="seg-btn" data-pref-key="fontFamily" data-pref-val="system">System</button>
               <button type="button" class="seg-btn" data-pref-key="fontFamily" data-pref-val="sans">Sans</button>
               <button type="button" class="seg-btn" data-pref-key="fontFamily" data-pref-val="serif">Serif</button>
               <button type="button" class="seg-btn" data-pref-key="fontFamily" data-pref-val="rounded">Rounded</button>
               <button type="button" class="seg-btn" data-pref-key="fontFamily" data-pref-val="mono">Mono</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- 6. Voice Assistant Look -->
-        <section class="space-y-3 pb-4">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--text-muted)">Voice Assistant Look</h3>
-            <div id="appearance-voice-live-preview" class="w-12 h-12 flex items-center justify-center"></div>
-          </div>
-          <div id="appearance-voice-avatars" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
-
-          <div class="space-y-1.5 pt-2">
-            <div class="text-xs" style="color: var(--text-muted)">Voice Screen Background</div>
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              <button type="button" class="seg-btn" data-pref-key="voiceBg" data-pref-val="theme">Theme</button>
-              <button type="button" class="seg-btn" data-pref-key="voiceBg" data-pref-val="gradient">Gradient</button>
-              <button type="button" class="seg-btn" data-pref-key="voiceBg" data-pref-val="solid">Solid</button>
-              <button type="button" class="seg-btn" data-pref-key="voiceBg" data-pref-val="particles">Particles</button>
-              <button type="button" class="seg-btn" data-pref-key="voiceBg" data-pref-val="blur">Blur</button>
-            </div>
-          </div>
-
-          <div class="space-y-1.5 pt-1">
-            <div class="text-xs" style="color: var(--text-muted)">Voice Accent Color</div>
-            <div class="grid grid-cols-3 gap-2">
-              <button type="button" class="seg-btn" data-pref-key="voiceAccentMode" data-pref-val="follow">Follow app</button>
-              <button type="button" class="seg-btn" data-pref-key="voiceAccentMode" data-pref-val="per-voice">Per voice</button>
-              <button type="button" class="seg-btn" data-pref-key="voiceAccentMode" data-pref-val="custom">Custom</button>
-            </div>
-            <div id="appearance-voice-custom-accent-wrap" class="hidden pt-1 flex items-center gap-2">
-              <input id="appearance-voice-custom-accent-picker" type="color" value="#22c55e" class="w-11 h-11 rounded-xl border cursor-pointer bg-transparent p-0.5" style="border-color: var(--border)">
-              <span class="text-xs" style="color: var(--text-muted)">Custom voice avatar & glow color</span>
             </div>
           </div>
         </section>
