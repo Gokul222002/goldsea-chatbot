@@ -152,18 +152,48 @@ def test_voice_settings_persistence_and_user_isolation():
     assert cfgA2["settings"]["captions_enabled"] is False
 
 
-def test_voice_daily_quota_limit_enforced():
-    client, uid, _ = _signup_and_verify("QuotaUser")
+def test_voice_daily_quota_unlimited_by_default():
+    client, uid, _ = _signup_and_verify("UnlimitedVoiceUser")
     csrf = _get_csrf(client)
 
-    # Exhaust daily limit
-    record_voice_usage(user_id=uid, duration_seconds=VOICE_MINUTES_PER_DAY * 60 + 5, voice_id="Kore", language="en")
+    # Record heavy usage (> 2 hours) — with VOICE_MINUTES_PER_DAY=0 it stays unlimited!
+    record_voice_usage(user_id=uid, duration_seconds=7200, voice_id="Kore", language="en")
 
     usage = client.get("/api/voice/usage").json()
-    assert usage["remaining_seconds_today"] == 0
+    if VOICE_MINUTES_PER_DAY <= 0:
+        assert usage["unlimited"] is True
+        assert usage["remaining_seconds_today"] is None
+        sess = client.post("/api/voice/session", json={}, headers={"X-CSRF-Token": csrf})
+        assert sess.status_code == 200
+    else:
+        assert usage["remaining_seconds_today"] == 0
+        sess = client.post("/api/voice/session", json={}, headers={"X-CSRF-Token": csrf})
+        assert sess.status_code == 429
 
-    sess = client.post("/api/voice/session", json={}, headers={"X-CSRF-Token": csrf})
-    assert sess.status_code == 429
+
+def test_voice_fallback_turn_auth_and_speech_clean():
+    # Unauthenticated must get 401
+    unauth = TestClient(app)
+    assert unauth.post("/api/voice/fallback-turn", data={"text": "hello"}).status_code == 401
+
+    client, uid, _ = _signup_and_verify("FallbackVoiceUser")
+    csrf = _get_csrf(client)
+
+    # Missing CSRF must fail with 403
+    assert client.post("/api/voice/fallback-turn", data={"text": "hello"}).status_code == 403
+
+    # Verify helper strips markdown/code/urls for natural TTS
+    from backend.routers.voice import _strip_for_speech
+    cleaned = _strip_for_speech("Sure! Check https://example.com ```python\nprint(1)\n``` **done**")
+    assert "```" not in cleaned
+    assert "https://" not in cleaned
+    assert "**" not in cleaned
+    assert "code" in cleaned.lower()
+
+    # Empty text turn returns cleanly
+    res = client.post("/api/voice/fallback-turn", data={"text": ""}, headers={"X-CSRF-Token": csrf})
+    assert res.status_code == 200
+    assert res.json()["mode"] == "fallback"
 
 
 def test_websocket_rejects_invalid_ticket():

@@ -344,27 +344,32 @@ async def run_voice_proxy_session(
     user_timezone = ticket_data.get("tz", "UTC")
     conv_id = ticket_data.get("cid") or f"conv_{uuid.uuid4().hex[:12]}"
 
-    # Enforce daily limit
+    # Daily limit (VOICE_MINUTES_PER_DAY <= 0 means unlimited!)
     used_today = get_user_voice_usage_today_seconds(user.id)
-    daily_limit_sec = VOICE_MINUTES_PER_DAY * 60
-    remaining_today = max(0, daily_limit_sec - used_today)
-    if remaining_today <= 0:
-        await _safe_send_json(
-            client_ws,
-            {
-                "type": "error",
-                "code": "quota_exceeded",
-                "message": f"You've reached your daily voice limit of {VOICE_MINUTES_PER_DAY} minutes. Come back tomorrow!",
-            },
-        )
-        await client_ws.close(code=1008)
-        return
+    is_unlimited = VOICE_MINUTES_PER_DAY <= 0
+    if is_unlimited:
+        daily_limit_sec = 0
+        remaining_today = None
+        max_duration = VOICE_MAX_SESSION_SECONDS
+    else:
+        daily_limit_sec = VOICE_MINUTES_PER_DAY * 60
+        remaining_today = max(0, daily_limit_sec - used_today)
+        if remaining_today <= 0:
+            await _safe_send_json(
+                client_ws,
+                {
+                    "type": "error",
+                    "code": "quota_exceeded",
+                    "message": f"You've reached your daily voice limit of {VOICE_MINUTES_PER_DAY} minutes. Switching to backup voice.",
+                },
+            )
+            await client_ws.close(code=1008)
+            return
+        max_duration = min(VOICE_MAX_SESSION_SECONDS, remaining_today)
 
     # Ensure conversation exists and belongs to this user
     if not get_conversation(conv_id, user_id=user.id):
         create_conversation(conv_id, user_id=user.id, title="Voice Call")
-
-    max_duration = min(VOICE_MAX_SESSION_SECONDS, remaining_today)
     memories = get_all_memories(user_id=user.id)
     system_prompt = build_voice_system_prompt(
         memories=memories,
@@ -687,7 +692,7 @@ async def run_voice_proxy_session(
                 "type": "session_ended",
                 "duration_seconds": duration,
                 "conversation_id": conv_id,
-                "remaining_seconds": max(0, daily_limit_sec - (used_today + duration)),
+                "remaining_seconds": None if is_unlimited else max(0, daily_limit_sec - (used_today + duration)),
             },
         )
         try:

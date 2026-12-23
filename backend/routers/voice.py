@@ -1,10 +1,15 @@
+import re
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, WebSocket, status
+from typing import Optional
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, WebSocket, status
 from fastapi.responses import Response as RawResponse
 
 from backend.config import (
     GEMINI_API_KEY,
     GEMINI_LIVE_MODEL,
+    GROQ_API_KEY,
+    OPENAI_API_KEY,
+    OPENROUTER_API_KEY,
     VOICE_CATALOG,
     VOICE_IDLE_TIMEOUT_SECONDS,
     VOICE_LANGUAGES,
@@ -19,9 +24,11 @@ from backend.database import (
     get_user_by_id,
     get_user_voice_settings,
     get_user_voice_usage_today_seconds,
+    save_message,
     save_user_voice_settings,
 )
 from backend.dependencies import get_current_user
+from backend.llm_service import generate_chat_response, transcribe_audio
 from backend.models import VoiceSessionRequest, VoiceSettingsUpdateRequest
 from backend.security import (
     SESSION_COOKIE_NAME,
@@ -43,9 +50,19 @@ router = APIRouter(prefix="/api/voice", tags=["Voice"])
 
 def _usage_summary(user_id: str) -> dict:
     used_seconds = get_user_voice_usage_today_seconds(user_id)
+    if VOICE_MINUTES_PER_DAY <= 0:
+        return {
+            "unlimited": True,
+            "minutes_per_day": 0,
+            "used_seconds_today": used_seconds,
+            "remaining_seconds_today": None,
+            "max_session_seconds": VOICE_MAX_SESSION_SECONDS,
+            "idle_timeout_seconds": VOICE_IDLE_TIMEOUT_SECONDS,
+        }
     limit_seconds = VOICE_MINUTES_PER_DAY * 60
     remaining_seconds = max(0, limit_seconds - used_seconds)
     return {
+        "unlimited": False,
         "minutes_per_day": VOICE_MINUTES_PER_DAY,
         "used_seconds_today": used_seconds,
         "remaining_seconds_today": remaining_seconds,
@@ -54,13 +71,33 @@ def _usage_summary(user_id: str) -> dict:
     }
 
 
+def _has_any_fallback_llm() -> bool:
+    return bool(GEMINI_API_KEY or GROQ_API_KEY or OPENAI_API_KEY or OPENROUTER_API_KEY)
+
+
+def _strip_for_speech(text: str) -> str:
+    """Cleans markdown, code fences, URLs, and symbols so fallback TTS sounds natural."""
+    if not text:
+        return ""
+    s = re.sub(r"```[\s\S]*?```", " I put the code in your chat history. ", text)
+    s = re.sub(r"`([^`]+)`", r"\1", s)
+    s = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", s)
+    s = re.sub(r"https?://\S+", "", s)
+    s = re.sub(r"[#*_~>|]+", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
 @router.get("/config")
 async def get_voice_config(current_user: User = Depends(get_current_user)):
     """Returns curated voices, supported languages, saved user preferences, and remaining daily quota."""
     prefs = get_user_voice_settings(current_user.id)
+    has_live = bool(GEMINI_API_KEY)
+    has_fallback = _has_any_fallback_llm()
     return {
-        "enabled": bool(GEMINI_API_KEY),
-        "mode": "gemini_live",
+        "enabled": has_live or has_fallback,
+        "fallback_enabled": has_fallback,
+        "mode": "gemini_live" if has_live else "fallback",
         "model": GEMINI_LIVE_MODEL,
         "voices": VOICE_CATALOG,
         "languages": VOICE_LANGUAGES,
@@ -148,10 +185,10 @@ async def create_voice_session(
         )
 
     usage = _usage_summary(current_user.id)
-    if usage["remaining_seconds_today"] <= 0:
+    if not usage.get("unlimited") and (usage["remaining_seconds_today"] or 0) <= 0:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Daily voice limit ({VOICE_MINUTES_PER_DAY} minutes) reached. Please try again tomorrow.",
+            detail=f"Daily voice limit ({VOICE_MINUTES_PER_DAY} minutes) reached.",
         )
 
     prefs = get_user_voice_settings(current_user.id)
@@ -184,6 +221,95 @@ async def create_voice_session(
         "voice_id": voice_id,
         "language": language,
         "limits": usage,
+    }
+
+
+@router.post("/fallback-turn")
+async def voice_fallback_turn(
+    request: Request,
+    text: Optional[str] = Form(default=None),
+    conversation_id: Optional[str] = Form(default=None),
+    language: Optional[str] = Form(default="auto"),
+    user_timezone: Optional[str] = Form(default="UTC"),
+    audio: Optional[UploadFile] = File(default=None),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Backup voice pipeline: STT (Gemini/Groq Whisper/OpenAI) -> LLM failover chain
+    (Gemini -> Groq -> OpenAI -> OpenRouter) -> clean spoken reply text for client TTS.
+    Used automatically whenever Gemini Live WebSocket hits quota/errors or is unavailable.
+    """
+    verify_csrf(request)
+    if not _has_any_fallback_llm():
+        raise HTTPException(status_code=503, detail="No AI provider keys configured for voice fallback.")
+
+    user_text = (text or "").strip()
+    if not user_text and audio is not None:
+        audio_bytes = await audio.read()
+        if len(audio_bytes) > 500:
+            transcript, t_err = await transcribe_audio(audio_bytes, mime_type=audio.content_type or "audio/webm")
+            if transcript:
+                user_text = transcript.strip()
+            elif t_err:
+                raise HTTPException(status_code=502, detail=t_err)
+
+    if not user_text:
+        return {"user_text": "", "ai_text": "", "speech_text": "", "conversation_id": conversation_id, "mode": "fallback"}
+
+    conv_id = conversation_id
+    if not conv_id or not get_conversation(conv_id, user_id=current_user.id):
+        conv_id = f"conv_{uuid.uuid4().hex[:12]}"
+        create_conversation(conv_id, user_id=current_user.id, title="Voice Call")
+
+    lang_instruction = {
+        "en": "Reply in natural spoken English.",
+        "ta": "Reply in natural spoken Tamil (தமிழ்) using simple conversational phrasing.",
+        "hi": "Reply in natural spoken Hindi (हिन्दी) using simple conversational phrasing.",
+        "auto": "Reply in the exact same language the user just spoke (English, Tamil, Hindi, Tanglish, or Hinglish).",
+    }.get(language or "auto", "Reply in the same language the user spoke.")
+
+    voice_instruction = (
+        "You are on a live voice call (backup mode). Keep your reply short and conversational "
+        "(1 to 3 sentences), warm and friendly. Never output markdown bullets, asterisks, emojis, "
+        f"or raw URLs. {lang_instruction}"
+    )
+
+    save_message(
+        msg_id=f"msg_{uuid.uuid4().hex[:10]}",
+        conv_id=conv_id,
+        user_id=current_user.id,
+        role="user",
+        content=user_text,
+    )
+
+    res = await generate_chat_response(
+        query=user_text,
+        conversation_id=conv_id,
+        user_id=current_user.id,
+        user_name=current_user.name,
+        custom_instruction=voice_instruction,
+        enable_search=True,
+        user_timezone=user_timezone or "UTC",
+    )
+    ai_text = (res.get("text") or "").strip()
+    if ai_text and not res.get("error"):
+        save_message(
+            msg_id=f"msg_{uuid.uuid4().hex[:10]}",
+            conv_id=conv_id,
+            user_id=current_user.id,
+            role="assistant",
+            content=ai_text,
+            sources=res.get("sources") or [],
+        )
+
+    return {
+        "user_text": user_text,
+        "ai_text": ai_text,
+        "speech_text": _strip_for_speech(ai_text),
+        "conversation_id": conv_id,
+        "sources": res.get("sources") or [],
+        "mode": "fallback",
+        "error": bool(res.get("error")),
     }
 
 

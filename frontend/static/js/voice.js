@@ -52,6 +52,11 @@
   let emotionResetTimer = null;
   let isMinimized = false;
   let totalDailySeconds = 1800;
+  let isUnlimited = true;
+  let isFallbackMode = false;
+  let fallbackRecognition = null;
+  let fallbackSpeaking = false;
+  let fallbackBusy = false;
 
   let voiceConfig = null;
   let selectedVoiceId = 'Kore';
@@ -222,6 +227,15 @@
   function updateRemainingDisplay() {
     const el = qs('voice-remaining-label');
     const ring = qs('voice-progress-ring');
+    if (isUnlimited || remainingSeconds === null) {
+      if (el) {
+        el.textContent = isFallbackMode ? 'Backup · ∞' : 'Unlimited';
+      }
+      if (ring) {
+        ring.style.strokeDashoffset = '0';
+      }
+      return;
+    }
     const elapsed = sessionStartTs ? Math.floor((Date.now() - sessionStartTs) / 1000) : 0;
     const remToday = Math.max(0, remainingSeconds - elapsed);
     const minsLeft = Math.ceil(remToday / 60);
@@ -432,20 +446,17 @@
     selectedVoiceId = voiceConfig.settings?.voice_id || 'Kore';
     selectedLanguage = voiceConfig.settings?.language || 'auto';
     captionsEnabled = voiceConfig.settings?.captions_enabled !== false;
-    remainingSeconds = voiceConfig.limits?.remaining_seconds_today ?? 1800;
+    isUnlimited = Boolean(voiceConfig.limits?.unlimited) || voiceConfig.limits?.remaining_seconds_today === null;
+    remainingSeconds = isUnlimited ? null : (voiceConfig.limits?.remaining_seconds_today ?? 1800);
     totalDailySeconds = (voiceConfig.limits?.minutes_per_day || 30) * 60;
-    maxSessionSeconds = voiceConfig.limits?.max_session_seconds ?? 600;
+    maxSessionSeconds = voiceConfig.limits?.max_session_seconds ?? 3600;
     populateSelectors();
     updateCaptionsToggleUI();
     updateCaptionsUI();
     updateRemainingDisplay();
 
     if (!voiceConfig.enabled) {
-      showErrorBanner('Voice mode needs GEMINI_API_KEY configured on the server.');
-      return false;
-    }
-    if (remainingSeconds <= 0) {
-      showErrorBanner(`You have used all ${voiceConfig.limits?.minutes_per_day || 30} voice minutes for today. Come back tomorrow!`);
+      showErrorBanner('Voice mode needs at least one AI provider key configured on the server.');
       return false;
     }
     return true;
@@ -722,9 +733,155 @@
     levelRafId = requestAnimationFrame(tick);
   }
 
+  // --- Backup Voice Pipeline (Browser STT -> Groq/OpenRouter/Gemini -> SpeechSynthesis TTS) ---
+  function getSpeechLangTag() {
+    if (selectedLanguage === 'ta') return 'ta-IN';
+    if (selectedLanguage === 'hi') return 'hi-IN';
+    return 'en-IN';
+  }
+
+  function stopFallbackSpeech() {
+    try {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    } catch (_) {}
+    fallbackSpeaking = false;
+    aiEnergy = 0;
+  }
+
+  function stopFallbackVoiceMode() {
+    isFallbackMode = false;
+    fallbackBusy = false;
+    stopFallbackSpeech();
+    if (fallbackRecognition) {
+      try { fallbackRecognition.onend = null; fallbackRecognition.stop(); } catch (_) {}
+      fallbackRecognition = null;
+    }
+  }
+
+  function speakFallbackReply(text) {
+    if (!text || !window.speechSynthesis || !isOpen) {
+      setStatus(isMuted ? 'muted' : 'listening', undefined, 'Backup voice active');
+      return;
+    }
+    stopFallbackSpeech();
+    const utter = new SpeechSynthesisUtterance(text);
+    const targetLang = getSpeechLangTag();
+    utter.lang = targetLang;
+    utter.rate = 1.02;
+    try {
+      const voices = window.speechSynthesis.getVoices() || [];
+      const langMatch = voices.find(v => (v.lang || '').toLowerCase().startsWith(targetLang.split('-')[0].toLowerCase()));
+      if (langMatch) utter.voice = langMatch;
+    } catch (_) {}
+    utter.onstart = () => {
+      fallbackSpeaking = true;
+      aiEnergy = 0.55;
+      setStatus('speaking', 'Speaking', 'Backup voice · speak to interrupt');
+    };
+    utter.onboundary = () => {
+      aiEnergy = 0.35 + Math.random() * 0.45;
+    };
+    utter.onend = () => {
+      fallbackSpeaking = false;
+      aiEnergy = 0;
+      if (isOpen && isFallbackMode && !isMuted) {
+        setStatus('listening', 'Listening', 'Backup voice · Groq / OpenRouter');
+      }
+    };
+    utter.onerror = utter.onend;
+    window.speechSynthesis.speak(utter);
+  }
+
+  async function sendFallbackTurn(userText) {
+    if (!userText || !userText.trim() || fallbackBusy || !isOpen) return;
+    fallbackBusy = true;
+    liveUserCaption = userText.trim();
+    liveAiCaption = '';
+    triggerMascotEmotion(liveUserCaption);
+    updateCaptionsUI();
+    setStatus('thinking', 'Thinking...', 'Backup voice · Groq / OpenRouter');
+    try {
+      const fd = new FormData();
+      fd.append('text', userText.trim());
+      fd.append('language', selectedLanguage || 'auto');
+      fd.append('user_timezone', Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+      if (activeConversationId) fd.append('conversation_id', activeConversationId);
+      const res = await apiFetch('/api/voice/fallback-turn', { method: 'POST', body: fd });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data.conversation_id) activeConversationId = data.conversation_id;
+      liveAiCaption = data.ai_text || '';
+      triggerMascotEmotion(liveAiCaption);
+      updateCaptionsUI();
+      speakFallbackReply(data.speech_text || data.ai_text || '');
+    } catch (_) {
+      showErrorBanner('Backup voice could not reach AI providers right now. Try again shortly.', 'wifi-off');
+      setStatus('listening', 'Listening', 'Backup voice active');
+    } finally {
+      fallbackBusy = false;
+    }
+  }
+
+  function startFallbackVoiceMode(reasonMsg) {
+    if (isFallbackMode || !isOpen) return;
+    if (ws) {
+      try { ws.close(); } catch (_) {}
+      ws = null;
+    }
+    stopPlaybackImmediately();
+    isFallbackMode = true;
+    updateRemainingDisplay();
+    showErrorBanner(reasonMsg || 'Switched to backup voice (Groq / OpenRouter) so you can keep talking.', 'sparkles');
+    setStatus(isMuted ? 'muted' : 'listening', isMuted ? 'Muted' : 'Listening', 'Backup voice active');
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      showErrorBanner('Backup voice listening needs Chrome/Edge/Safari Speech Recognition support.', 'mic-off');
+      return;
+    }
+    try {
+      fallbackRecognition = new SR();
+      fallbackRecognition.continuous = true;
+      fallbackRecognition.interimResults = true;
+      fallbackRecognition.lang = getSpeechLangTag();
+      fallbackRecognition.onresult = (event) => {
+        if (isMuted || !isOpen || !isFallbackMode) return;
+        let interim = '';
+        let finalText = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const txt = event.results[i][0].transcript;
+          if (event.results[i].isFinal) finalText += txt;
+          else interim += txt;
+        }
+        if ((interim || finalText) && fallbackSpeaking) {
+          stopFallbackSpeech(); // instant barge-in!
+        }
+        if (interim) {
+          liveUserCaption = interim;
+          updateCaptionsUI();
+        }
+        if (finalText.trim()) {
+          sendFallbackTurn(finalText.trim());
+        }
+      };
+      fallbackRecognition.onerror = () => {};
+      fallbackRecognition.onend = () => {
+        if (isOpen && isFallbackMode && !userEndedCall) {
+          try { fallbackRecognition.start(); } catch (_) {}
+        }
+      };
+      fallbackRecognition.start();
+    } catch (_) {}
+  }
+
   async function connectLiveWebSocket() {
     setStatus('connecting');
     showErrorBanner('');
+
+    if (voiceConfig && voiceConfig.mode === 'fallback') {
+      startFallbackVoiceMode('Live voice unavailable — using backup voice (Groq / OpenRouter).');
+      return;
+    }
 
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const res = await apiFetch('/api/voice/session', {
@@ -739,6 +896,10 @@
     });
 
     if (!res.ok) {
+      if (voiceConfig && voiceConfig.fallback_enabled) {
+        startFallbackVoiceMode('Gemini Live busy — automatically switched to backup voice (Groq / OpenRouter).');
+        return;
+      }
       const errData = await res.json().catch(() => ({}));
       setStatus('error', 'Unavailable');
       showErrorBanner(errData.detail || 'Could not start voice call.');
@@ -747,7 +908,8 @@
 
     const sessionData = await res.json();
     activeConversationId = sessionData.conversation_id;
-    remainingSeconds = sessionData.limits?.remaining_seconds_today ?? remainingSeconds;
+    isUnlimited = Boolean(sessionData.limits?.unlimited) || sessionData.limits?.remaining_seconds_today === null;
+    remainingSeconds = isUnlimited ? null : (sessionData.limits?.remaining_seconds_today ?? remainingSeconds);
 
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${proto}//${window.location.host}${sessionData.ws_path}?ticket=${encodeURIComponent(sessionData.ticket)}`;
@@ -767,7 +929,8 @@
       try {
         const msg = JSON.parse(event.data);
         if (msg.type === 'ready') {
-          remainingSeconds = msg.remaining_seconds ?? remainingSeconds;
+          if (msg.remaining_seconds === null) isUnlimited = true;
+          remainingSeconds = isUnlimited ? null : (msg.remaining_seconds ?? remainingSeconds);
           maxSessionSeconds = msg.max_session_seconds ?? maxSessionSeconds;
           updateRemainingDisplay();
           haptic(18);
@@ -810,31 +973,38 @@
           showErrorBanner(msg.message);
           closeVoiceMode(false);
         } else if (msg.type === 'error') {
+          if (voiceConfig && voiceConfig.fallback_enabled) {
+            startFallbackVoiceMode('Gemini Live reached a limit — switched to backup voice (Groq / OpenRouter).');
+            return;
+          }
           showErrorBanner(msg.message || 'Voice call encountered an error.');
           setStatus('error');
         } else if (msg.type === 'session_ended') {
-          remainingSeconds = msg.remaining_seconds ?? remainingSeconds;
+          if (msg.remaining_seconds === null) isUnlimited = true;
+          remainingSeconds = isUnlimited ? null : (msg.remaining_seconds ?? remainingSeconds);
           updateRemainingDisplay();
         }
       } catch (_) {}
     };
 
     ws.onerror = () => {
-      if (!userEndedCall) {
+      if (!userEndedCall && !isFallbackMode) {
         showErrorBanner('Network issue with voice connection.');
       }
     };
 
     ws.onclose = () => {
-      if (userEndedCall || !isOpen) return;
+      if (userEndedCall || !isOpen || isFallbackMode) return;
       if (reconnectAttempts < 2) {
         reconnectAttempts += 1;
         setStatus('reconnecting', `Reconnecting (${reconnectAttempts}/2)...`);
         setTimeout(() => {
-          if (isOpen && !userEndedCall) {
+          if (isOpen && !userEndedCall && !isFallbackMode) {
             connectLiveWebSocket().catch(() => {});
           }
         }, 1200);
+      } else if (voiceConfig && voiceConfig.fallback_enabled) {
+        startFallbackVoiceMode('Gemini Live unavailable — switched to backup voice (Groq / OpenRouter).');
       } else {
         setStatus('error', 'Disconnected');
         showErrorBanner('Voice connection dropped. Tap the orb or reopen Voice to try again.');
@@ -958,6 +1128,7 @@
       } catch (_) {}
       sampleAudioEl = null;
     }
+    stopFallbackVoiceMode();
     stopPlaybackImmediately();
     stopMicrophone();
     if (ws) {

@@ -95,10 +95,11 @@ DEFAULT_TIMEZONE = os.environ.get("DEFAULT_TIMEZONE", "UTC").strip() or "UTC"
 TAVILY_API_KEY = os.environ.get("TAVILY_API_KEY", "").strip()
 BRAVE_SEARCH_API_KEY = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
 
-# Realtime Voice (Gemini Live API) Configuration & Cost Controls
+# Realtime Voice (Gemini Live API + STT->LLM->TTS Fallback) Configuration
+# VOICE_MINUTES_PER_DAY=0 means unlimited daily voice minutes (default).
 GEMINI_LIVE_MODEL = os.environ.get("GEMINI_LIVE_MODEL", "gemini-3.1-flash-live-preview").strip()
-VOICE_MINUTES_PER_DAY = int(os.environ.get("VOICE_MINUTES_PER_DAY", "30").strip() or 30)
-VOICE_MAX_SESSION_SECONDS = int(os.environ.get("VOICE_MAX_SESSION_SECONDS", "600").strip() or 600)
+VOICE_MINUTES_PER_DAY = int(os.environ.get("VOICE_MINUTES_PER_DAY", "0").strip() or 0)
+VOICE_MAX_SESSION_SECONDS = int(os.environ.get("VOICE_MAX_SESSION_SECONDS", "3600").strip() or 3600)
 VOICE_IDLE_TIMEOUT_SECONDS = int(os.environ.get("VOICE_IDLE_TIMEOUT_SECONDS", "60").strip() or 60)
 VOICE_TICKET_TTL_SECONDS = int(os.environ.get("VOICE_TICKET_TTL_SECONDS", "60").strip() or 60)
 
